@@ -88,6 +88,8 @@ export function prepareReleases(notes: PlayedNote[], pedals?: readonly Pedal[]):
         recent.splice(i, 1)
         continue
       }
+      // Simultaneous chord notes share an onset and must not prematurely cut off each other.
+      if (note.time <= prior.time + 0.001) continue
       let travel = lead(prior, note)
       if (sortedPedals && prior.hand === note.hand && prior.pitch !== note.pitch) {
         const pedaled = isPedaled(sortedPedals, note.time - 0.04)
