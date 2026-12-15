@@ -96,7 +96,8 @@ export function sequence(score: Score): Sound[] {
   let down = -1
   let change = 0
   for (const pedal of score.pedals) {
-    pedals[pedal.channel].push(pedal)
+    const ch = pedal.channel >= 0 && pedal.channel < 16 ? pedal.channel : 0
+    pedals[ch].push(pedal)
     if (pedal.time > down + 0.003) {
       if (down >= 0) timeline.push(mechanical(down, 47 + 1.5 * (change % 2), 1.49, 0.022))
       timeline.push(mechanical(pedal.time, 44 + 1.5 * (change % 2), 1.49, 0.015))
@@ -110,9 +111,11 @@ export function sequence(score: Score): Sound[] {
   for (let i = score.notes.length - 1; i >= 0; i--) {
     const note = score.notes[i]
     const { pitch, time, duration, velocity } = note
+    if (pitch < 21 || pitch > 108) continue
+    const ch = note.channel >= 0 && note.channel < 16 ? note.channel : 0
     const again = next[pitch]
     const lift = Math.min(time + duration, again)
-    const damp = dampAt(pedals[note.channel], lift)
+    const damp = dampAt(pedals[ch], lift)
     const repeated = again <= damp
     timeline.push(noteSound(note, Math.min(damp, again), repeated))
     // When dampers fall back onto vibrating strings with the pedal up, trigger sympathetic release resonance.

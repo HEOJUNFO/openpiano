@@ -4,27 +4,60 @@ const music = (import.meta.env?.BASE_URL ?? '/') + 'music/'
 export const creditsUrl = music + 'credits.txt'
 export type Progress = (fraction: number) => void
 
-const MAX_CACHE_ENTRIES = 180
 const MAX_CONCURRENCY = 6
 
-/** Shared LRU cache of decoded lossless piano samples across piece changes. */
-const sharedCache = new Map<string, AudioBuffer>()
+function cacheBudgetBytes(): number {
+  const nav =
+    typeof navigator !== 'undefined' ? (navigator as { deviceMemory?: number }) : undefined
+  if (nav?.deviceMemory && nav.deviceMemory <= 4) return 96 * 1024 * 1024
+  return 160 * 1024 * 1024
+}
+
+interface CacheEntry {
+  buffer: AudioBuffer
+  bytes: number
+}
+
+/** Shared byte-bounded LRU cache of decoded lossless piano samples across piece changes. */
+const sharedCache = new Map<string, CacheEntry>()
+let sharedCacheBytes = 0
+let sharedDecoder: OfflineAudioContext | undefined
+
+function bufferBytes(buffer: AudioBuffer): number {
+  return buffer.length * buffer.numberOfChannels * 4
+}
 
 function readCached(key: string): AudioBuffer | undefined {
   const hit = sharedCache.get(key)
   if (!hit) return undefined
   sharedCache.delete(key)
   sharedCache.set(key, hit)
-  return hit
+  return hit.buffer
 }
 
 function writeCached(key: string, buffer: AudioBuffer) {
-  if (sharedCache.has(key)) sharedCache.delete(key)
-  else if (sharedCache.size >= MAX_CACHE_ENTRIES) {
-    const oldest = sharedCache.keys().next().value
-    if (oldest !== undefined) sharedCache.delete(oldest)
+  const bytes = bufferBytes(buffer)
+  const budget = cacheBudgetBytes()
+  const existing = sharedCache.get(key)
+  if (existing) {
+    sharedCacheBytes -= existing.bytes
+    sharedCache.delete(key)
   }
-  sharedCache.set(key, buffer)
+  if (bytes > budget) return
+  while (sharedCacheBytes + bytes > budget && sharedCache.size > 0) {
+    const oldest = sharedCache.entries().next().value
+    if (!oldest) break
+    sharedCacheBytes -= oldest[1].bytes
+    sharedCache.delete(oldest[0])
+  }
+  sharedCache.set(key, { buffer, bytes })
+  sharedCacheBytes += bytes
+}
+
+function getDecoder(): OfflineAudioContext {
+  // Decoding needs no playback permission. Only play() opens the audio device.
+  sharedDecoder ??= new OfflineAudioContext(2, 1, 48000)
+  return sharedDecoder
 }
 
 interface PendingJob {
@@ -32,6 +65,26 @@ interface PendingJob {
   promise: Promise<void>
   resolve: () => void
   reject: (err: unknown) => void
+}
+
+function raceWithSignal<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise
+  if (signal.aborted)
+    return Promise.reject(signal.reason ?? new DOMException('Aborted', 'AbortError'))
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason ?? new DOMException('Aborted', 'AbortError'))
+    signal.addEventListener('abort', onAbort, { once: true })
+    promise.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort)
+        resolve(value)
+      },
+      (err) => {
+        signal.removeEventListener('abort', onAbort)
+        reject(err)
+      },
+    )
+  })
 }
 
 /** Progressive, priority-scheduled decoded sample bank for a single score. */
@@ -44,7 +97,6 @@ export class Bank {
   private readonly normalQueue: PendingJob[] = []
   private readonly listeners = new Set<Progress>()
   private readonly requests = new AbortController()
-  private decoder?: OfflineAudioContext
   private activeWorkers = 0
 
   constructor(sounds: Sound[], previous?: Bank) {
@@ -57,19 +109,25 @@ export class Bank {
   }
 
   /** Wait until every sample used anywhere in the score is decoded. */
-  async prepare(progress?: Progress) {
-    await this.ensure(this.names, false, progress)
+  async prepare(progress?: Progress, signal?: AbortSignal) {
+    await this.ensure(this.names, false, progress, signal)
   }
 
-  /** Prioritize and await only the samples needed around `[fromSeconds, fromSeconds + lookaheadSeconds]`. */
-  async prepareRange(fromSeconds: number, lookaheadSeconds = 14, progress?: Progress) {
-    const needed = this.namesInRange(fromSeconds, lookaheadSeconds)
-    await this.ensure(needed, true, progress)
+  /** Prioritize and await only the samples needed around `[fromSeconds - lookbackSeconds, fromSeconds + lookaheadSeconds]`. */
+  async prepareRange(
+    fromSeconds: number,
+    lookaheadSeconds = 14,
+    progress?: Progress,
+    lookbackSeconds = 28,
+    signal?: AbortSignal,
+  ) {
+    const needed = this.namesInRange(fromSeconds, lookaheadSeconds, lookbackSeconds)
+    await this.ensure(needed, true, progress, signal)
   }
 
-  /** True when all samples needed around `[fromSeconds, fromSeconds + lookaheadSeconds]` are ready. */
-  hasRange(fromSeconds: number, lookaheadSeconds = 10): boolean {
-    for (const key of this.namesInRange(fromSeconds, lookaheadSeconds)) {
+  /** True when all samples needed around `[fromSeconds - lookbackSeconds, fromSeconds + lookaheadSeconds]` are ready. */
+  hasRange(fromSeconds: number, lookaheadSeconds = 10, lookbackSeconds = 28): boolean {
+    for (const key of this.namesInRange(fromSeconds, lookaheadSeconds, lookbackSeconds)) {
       if (!this.samples.has(key)) return false
     }
     return true
@@ -92,15 +150,18 @@ export class Bank {
     this.normalQueue.length = 0
     for (const job of this.pending.values()) job.resolve()
     this.pending.clear()
-    this.decoder = undefined
   }
 
   private fraction() {
     return this.names.size ? this.samples.size / this.names.size : 1
   }
 
-  private namesInRange(fromSeconds: number, lookaheadSeconds: number): Set<string> {
-    const oldest = fromSeconds - 28
+  private namesInRange(
+    fromSeconds: number,
+    lookaheadSeconds: number,
+    lookbackSeconds = 28,
+  ): Set<string> {
+    const oldest = fromSeconds - lookbackSeconds
     const until = fromSeconds + lookaheadSeconds
     const result = new Set<string>()
     let low = 0
@@ -117,7 +178,13 @@ export class Bank {
     return result
   }
 
-  private async ensure(keys: Iterable<string>, urgent: boolean, progress?: Progress) {
+  private async ensure(
+    keys: Iterable<string>,
+    urgent: boolean,
+    progress?: Progress,
+    signal?: AbortSignal,
+  ) {
+    signal?.throwIfAborted()
     if (progress) {
       this.listeners.add(progress)
       progress(this.fraction())
@@ -130,7 +197,7 @@ export class Bank {
       if (!missing.length || this.requests.signal.aborted) return
       const waits = missing.map((key) => this.enqueue(key, urgent))
       this.pump()
-      await Promise.all(waits)
+      await raceWithSignal(Promise.all(waits), signal)
     } finally {
       if (progress) this.listeners.delete(progress)
     }
@@ -179,9 +246,7 @@ export class Bank {
 
   private async runWorker() {
     const signal = this.requests.signal
-    // Decoding needs no playback permission. Only play() opens the audio device.
-    this.decoder ??= new OfflineAudioContext(2, 1, 48000)
-    const decoder = this.decoder
+    const decoder = getDecoder()
     try {
       while (!signal.aborted) {
         const job = this.nextJob()

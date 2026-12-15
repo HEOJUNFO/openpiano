@@ -61,6 +61,7 @@ export class Piano {
   private rate = 1
   private level = 0.85
   private request = 0
+  private starting = false
   private seeking = false
 
   load(score: Score) {
@@ -127,11 +128,16 @@ export class Piano {
     if (fromSeconds !== undefined) this.position = clamp(fromSeconds, 0, piece.duration)
     if (this.position >= piece.duration) this.position = 0
     const request = ++this.request
+    this.starting = true
     this.context ??= new AudioContext({ latencyHint: 'interactive' })
-    await Promise.all([
-      this.context.resume(),
-      piece.bank.prepareRange(this.position, 14 * this.rate),
-    ])
+    try {
+      await Promise.all([
+        this.context.resume(),
+        piece.bank.prepareRange(this.position, 14 * this.rate, undefined, 28 * this.rate),
+      ])
+    } finally {
+      if (this.request === request) this.starting = false
+    }
     if (this.request === request) {
       this.start(this.context)
       // Keep streaming the remaining samples smoothly ahead of the playhead.
@@ -141,6 +147,7 @@ export class Piano {
 
   pause() {
     this.request++
+    this.starting = false
     this.seeking = false
     this.position = this.time
     this.stop()
@@ -149,20 +156,21 @@ export class Piano {
   seek(seconds: number) {
     const piece = this.current()
     const position = clamp(seconds, 0, piece.duration)
-    const active = !!this.playback || this.seeking
+    const active = !!this.playback || this.seeking || this.starting
     const context = this.playback?.context ?? this.context
     this.request++
+    this.starting = false
     this.seeking = false
     this.stop()
     this.position = position
     if (!active || !context) return
-    if (piece.bank.hasRange(position, 10 * this.rate)) {
+    if (piece.bank.hasRange(position, 10 * this.rate, 28 * this.rate)) {
       this.start(context)
     } else {
       const request = ++this.request
       this.seeking = true
       void piece.bank
-        .prepareRange(position, 14 * this.rate)
+        .prepareRange(position, 14 * this.rate, undefined, 28 * this.rate)
         .then(() => {
           if (this.request !== request) return
           this.seeking = false
@@ -221,7 +229,7 @@ export class Piano {
     const frames = Math.round(((to - from) / speed) * rate)
     if (frames < 1) throw new Error('The audio export range is empty.')
     options.signal?.throwIfAborted()
-    await bank.prepare()
+    await bank.prepare(undefined, options.signal)
     if (this.performance !== piece) throw new Error('The score changed during export.')
     const chunk = rate * 120
     let result: AudioBuffer | undefined
