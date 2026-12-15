@@ -240,6 +240,15 @@ async function check(page, origin) {
   )
   await page.waitForSelector('#play[aria-label="Pause"]')
   await page.click('#play')
+  // Opening a piece deep link directly loads that exact piece and preserves query parameters.
+  await page.goto(origin + '/piece/141?mcp=off')
+  await page.waitForFunction(
+    () =>
+      document.querySelector('#title').textContent === 'Clair de lune' &&
+      !document.querySelector('#play').disabled,
+  )
+  assert.equal(new URL(page.url()).pathname, '/piece/141-clair-de-lune')
+  assert.equal(new URL(page.url()).searchParams.get('mcp'), 'off')
   assert.deepEqual(issues, [])
   console.log('Passed browser checks', video)
 }

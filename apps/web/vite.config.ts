@@ -5,7 +5,7 @@ const root = resolve(import.meta.dirname, '../..')
 
 export default defineConfig(({ mode }) => ({
   cacheDir: resolve(root, 'node_modules/.openpiano/' + mode),
-  base: './',
+  base: '/',
   publicDir: resolve(root, 'public'),
   build: {
     outDir: resolve(root, 'dist'),

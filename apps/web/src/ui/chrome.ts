@@ -1,3 +1,4 @@
+import { piecePath } from '@openpiano/score'
 import type { MidiScore, Piece } from '@openpiano/score'
 import type { View } from '@openpiano/motion'
 import { labels } from '@openpiano/motion'
@@ -281,6 +282,7 @@ export function createChrome(onResize: () => void, onCloseManualPanels?: () => v
         (count === 1 ? ' note' : ' notes')
 
       const creditLine = el('credit')
+      const permalinkLine = el('permalink')
       if (piece) {
         const authorLink = document.createElement('a')
         authorLink.href = piece.source
@@ -294,9 +296,41 @@ export function createChrome(onResize: () => void, onCloseManualPanels?: () => v
         licenseLink.textContent = piece.license
         creditLine.replaceChildren('MIDI by ', authorLink, ' · ', licenseLink)
         creditLine.hidden = false
+
+        const deepPath = piecePath(piece)
+        const deepUrl = location.origin + deepPath
+        const linkEl = document.createElement('a')
+        linkEl.href = deepPath
+        linkEl.textContent = deepUrl.replace(/^https?:\/\//, '')
+        linkEl.onclick = (e) => {
+          if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+            e.preventDefault()
+          }
+        }
+        const copyBtn = document.createElement('button')
+        copyBtn.type = 'button'
+        copyBtn.className = 'copy-link'
+        copyBtn.textContent = 'Copy link'
+        let resetTimer = 0
+        copyBtn.onclick = async () => {
+          try {
+            await navigator.clipboard.writeText(deepUrl)
+            copyBtn.textContent = 'Copied'
+            clearTimeout(resetTimer)
+            resetTimer = window.setTimeout(() => {
+              copyBtn.textContent = 'Copy link'
+            }, 1800)
+          } catch {
+            copyBtn.textContent = 'Copy failed'
+          }
+        }
+        permalinkLine.replaceChildren(linkEl, copyBtn)
+        permalinkLine.hidden = false
       } else {
         creditLine.replaceChildren()
         creditLine.hidden = true
+        permalinkLine.replaceChildren()
+        permalinkLine.hidden = true
       }
 
       el('warnings').hidden = !warnings.length

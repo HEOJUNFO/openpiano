@@ -71,6 +71,7 @@ export async function checkLibrary(page) {
   await title(page, 'Clair de lune')
   assert.equal(await page.textContent('#composer'), 'Claude Debussy')
   assert.match(await page.title(), /^Claude Debussy - Clair de lune/)
+  assert.match(new URL(page.url()).pathname, /^\/piece\/141-clair-de-lune$/)
   // A choice closes the list. A piece from the list starts to play.
   assert.equal(await open(page), false)
   assert.equal(await focus(page), 'score')
@@ -102,6 +103,11 @@ export async function checkLibrary(page) {
   await page.click('#previous')
   await title(page, 'Clair de lune')
   assert.equal(await page.textContent('#pieces [aria-current] span'), 'Clair de lune')
+  // Browser back/forward navigates deep-linked pieces cleanly.
+  await page.goBack()
+  await title(page, order[index + 1])
+  await page.goForward()
+  await title(page, 'Clair de lune')
 
   // The Enter key in the search field plays the first piece that matches.
   await page.click('#score')

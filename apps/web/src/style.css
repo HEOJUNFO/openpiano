@@ -1130,6 +1130,50 @@ dialog > p {
   color: var(--amber);
   text-decoration-color: var(--amber);
 }
+#permalink {
+  margin-top: 12px;
+  padding: 6px 8px 6px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: #fff0d608;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+#permalink a {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  color: var(--dim);
+  text-decoration: none;
+  cursor: default;
+}
+#permalink .copy-link {
+  flex: none;
+  min-height: 28px;
+  min-width: 0;
+  padding: 0 10px;
+  border: 1px solid var(--rim);
+  border-radius: 999px;
+  font-size: 11.5px;
+  color: var(--text);
+}
+#permalink .copy-link:hover {
+  border-color: var(--amber);
+  background: #fff0d612;
+  color: var(--amber);
+}
+:root[data-focus='keyboard'] #permalink .copy-link:focus-visible {
+  border-color: var(--amber);
+  background: #e5c39318;
+  color: var(--amber);
+  box-shadow:
+    0 0 0 2px #e5c3932e,
+    0 0 12px #e5c39338;
+}
 #warnings {
   margin-top: 12px;
   padding: 10px 12px;

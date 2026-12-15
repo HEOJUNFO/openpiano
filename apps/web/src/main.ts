@@ -21,7 +21,8 @@ import {
 import { agentTools, connectMcpBridge, shareTools } from '@openpiano/agent'
 import { labels } from '@openpiano/motion'
 import type { View } from '@openpiano/motion'
-import { firstPiece, pieces } from '@openpiano/score'
+import { findPieceFromLocation, firstPiece, piecePath, pieces } from '@openpiano/score'
+import type { Piece } from '@openpiano/score'
 import { imageUrl } from '@openpiano/stage'
 import { PlayerController } from './app/player'
 import { createChrome } from './ui/chrome'
@@ -72,16 +73,45 @@ const setSpeedRadio = createRadioGroup<keyof typeof SPEED_PRESETS>(
   (rate) => player.setSpeed(Number(rate)),
 )
 
+let historyMode: 'replace' | 'push' = 'replace'
+
+function syncPieceUrl(piece: Piece | undefined, mode: 'replace' | 'push') {
+  const next = new URL(location.href)
+  next.searchParams.delete('piece')
+  next.searchParams.delete('p')
+  next.pathname = piece ? piecePath(piece) : '/'
+  const target = next.pathname + next.search + next.hash
+  const current = location.pathname + location.search + location.hash
+  if (target === current) return
+  try {
+    if (mode === 'push') history.pushState({ piece: piece?.path ?? null }, '', target)
+    else history.replaceState({ piece: piece?.path ?? null }, '', target)
+  } catch {
+    // Ignore restricted history APIs (e.g. opaque origins).
+  }
+}
+
 player = new PlayerController({
   canvas,
   pieces,
   chrome,
   timeline,
-  onPieceChange: (piece) => library.setCurrent(piece),
+  onPieceChange: (piece) => {
+    library.setCurrent(piece)
+    syncPieceUrl(piece, historyMode)
+    historyMode = 'push'
+  },
   onViewChange: setCameraRadio,
   onSpeedChange: (speed) => {
     setSpeedRadio(SPEED_KEYS.find((k) => Number(k) === speed))
   },
+})
+
+window.addEventListener('popstate', () => {
+  const target = findPieceFromLocation(pieces, location)
+  if (!target || target === player.piece) return
+  historyMode = 'replace'
+  void player.load(target, player.playing)
 })
 
 // Transport controls
@@ -196,7 +226,7 @@ button('enterAgent').onclick = () => {
 }
 
 // Show the initial piece name before controls fade in so layout never shifts on load.
-const first = firstPiece()
+const first = findPieceFromLocation(pieces, location) ?? firstPiece()
 chrome.showPieceName(first.title, first.composer)
 void Promise.race([
   Promise.allSettled(
