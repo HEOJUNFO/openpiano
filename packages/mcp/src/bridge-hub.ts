@@ -634,7 +634,11 @@ export class BridgeHub implements BridgeExecutor {
       sendJson(res, 400, { error: 'Malformed URL encoding.' })
       return
     }
-    const rel = decoded === '/' ? 'index.html' : decoded.replace(/^\/+/, '')
+    const isPieceRoute =
+      /^\/piece\/(00[1-9]|0[1-9][0-9]|[12][0-9]{2}|3[0-2][0-9]|33[0-2])(?:-[a-z0-9-]+)?\/?$/.test(
+        decoded,
+      )
+    const rel = decoded === '/' || isPieceRoute ? 'index.html' : decoded.replace(/^\/+/, '')
     const full = resolve(this.staticDir, rel)
     const relPath = relative(this.staticDir, full)
     // Prevent path traversal outside dist/ on both POSIX and Windows.

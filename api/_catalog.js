@@ -13,15 +13,29 @@ export function normalize(text) {
     .trim()
 }
 
+function makeSlug(id, title) {
+  const words = normalize(title).split(' ').filter(Boolean)
+  let slug = ''
+  for (const word of words) {
+    const next = slug ? `${slug}-${word}` : word
+    if (next.length > 52 && slug) break
+    slug = next
+  }
+  return slug ? `${id}-${slug}` : id
+}
+
 export const PIECES = raw.map((item) => {
   const match = item.path.match(/(\d+)\.mid$/)
   const id = match ? match[1] : item.path
+  const slug = makeSlug(id, item.title)
   return {
     id,
+    slug,
     path: item.path,
     title: item.title,
     composer: item.composer,
     seconds: item.seconds,
+    playUrl: `https://openpiano.net/piece/${slug}`,
     midiUrl: `https://openpiano.net/music/${item.path}`,
     author: item.author,
     source: item.source,
@@ -57,6 +71,7 @@ export function toPublicPiece(p) {
     title: p.title,
     composer: p.composer,
     seconds: p.seconds,
+    playUrl: p.playUrl,
     midiUrl: p.midiUrl,
     author: p.author,
     source: p.source,

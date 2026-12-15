@@ -272,6 +272,11 @@
           "title": { "type": "string", "example": "Für Elise" },
           "composer": { "type": "string", "example": "Ludwig van Beethoven" },
           "seconds": { "type": "integer", "example": 167 },
+          "playUrl": {
+            "type": "string",
+            "format": "uri",
+            "example": "https://openpiano.net/piece/041-fur-elise"
+          },
           "midiUrl": { "type": "string", "format": "uri" },
           "author": { "type": "string", "example": "Bernd Krueger" },
           "source": { "type": "string", "format": "uri" },
