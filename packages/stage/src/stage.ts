@@ -18,7 +18,16 @@ import {
   WebGLRenderTarget,
 } from 'three'
 import type { PlayedNote } from '@openpiano/score'
-import { Action, Director, Performer, prepare, shots, views } from '@openpiano/motion'
+import {
+  Action,
+  clonePoseSnapshot,
+  createPoseSnapshot,
+  Director,
+  Performer,
+  prepare,
+  shots,
+  views,
+} from '@openpiano/motion'
 import type { Angle, PoseSnapshot, View } from '@openpiano/motion'
 import { grainTexture, handGeometry, instrumentGeometry, lightmaps } from './assets'
 import type { Plates } from './assets'
@@ -46,6 +55,13 @@ const optical: Record<Angle, Optics> = {
   pov: { blur: 4.0, sun: [-0.18, 1.32], aim: [0.24, 0.64], haze: 0.55 },
 }
 
+export interface StageOptions {
+  /** Called whenever a deferred camera angle finishes loading its lightmaps. */
+  onAngleReady?: (angle: Angle) => void
+  /** Called if a background camera lightmap fails to load. */
+  onAngleError?: (angle: Angle, error: unknown) => void
+}
+
 export interface Stage {
   setNotes(notes: PlayedNote[], transitionMs?: number): void
   /** Smoothly blend live hand poses from the last rendered frame into the new score/time. */
@@ -56,11 +72,18 @@ export interface Stage {
   /** Show or hide the performer. The keys and the action move in the two cases. */
   showHands(visible: boolean): void
   size(w: number, h: number): void
-  ready: Promise<void>
+  /** Resolves once all camera angles have loaded (triggers full preload when accessed). */
+  readonly ready: Promise<void>
   dispose(): void
 }
 
-export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
+// Secondary camera angles loaded sequentially after first paint so boot only transfers treble.
+const PREFETCH_ORDER: readonly Angle[] = ['intimate', 'bass', 'touch', 'level', 'pov']
+
+export async function createStage(
+  canvas: HTMLCanvasElement,
+  options: StageOptions = {},
+): Promise<Stage> {
   const renderer = new WebGLRenderer({
     canvas,
     antialias: false,
@@ -148,22 +171,62 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
   let player: Performer
   let director: Director
   let disposed = false
-  const ready = Promise.all(
-    shots
-      .filter((k) => k !== 'treble')
-      .map(async (k) => {
-        const maps = await lightmaps(k)
+  const pendingAngles = new Map<Angle, Promise<void>>()
+  let prefetchStarted = false
+  let allReady: Promise<void> | undefined
+
+  function ensureAngle(angle: Angle): Promise<void> {
+    if (plates.has(angle) || disposed) return Promise.resolve()
+    const inflight = pendingAngles.get(angle)
+    if (inflight) return inflight
+    const load = lightmaps(angle)
+      .then((maps) => {
         if (disposed) {
           maps.lit.dispose()
           maps.empty.dispose()
-        } else plates.set(k, maps)
-      }),
-  ).then(() => {})
+          return
+        }
+        plates.set(angle, maps)
+        options.onAngleReady?.(angle)
+      })
+      .catch((err) => {
+        pendingAngles.delete(angle)
+        options.onAngleError?.(angle, err)
+        throw err
+      })
+    pendingAngles.set(angle, load)
+    return load
+  }
+
+  function scheduleBackgroundPrefetch() {
+    if (prefetchStarted || disposed) return
+    prefetchStarted = true
+    const run = async () => {
+      for (const angle of PREFETCH_ORDER) {
+        if (disposed) return
+        if (plates.has(angle)) continue
+        try {
+          await ensureAngle(angle)
+        } catch {
+          // Reported through options.onAngleError; continue loading other angles.
+        }
+      }
+    }
+    if (typeof requestIdleCallback === 'function') {
+      requestIdleCallback(() => void run(), { timeout: 600 })
+    } else {
+      setTimeout(() => void run(), 150)
+    }
+  }
+
+  const setupLook = V()
+  const setupLight = V()
+  const setupAim = V()
   function setup(angle: Angle) {
     const maps = plates.get(angle)!
     const [eye, look, fov, roll] = views[angle]
     camera.position.set(eye[0], eye[1], eye[2])
-    camera.lookAt(V(...look))
+    camera.lookAt(setupLook.set(look[0], look[1], look[2]))
     camera.rotateZ((roll * Math.PI) / 180)
     camera.fov = fov
     camera.updateProjectionMatrix()
@@ -174,13 +237,14 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
     mirrorCam.updateMatrixWorld(true)
     u.uMirrorVP.value.multiplyMatrices(mirrorCam.projectionMatrix, mirrorCam.matrixWorldInverse)
     const { key, aim, width, height } = rigs[angle]
-    const source = V(...key)
-    u.uKeyLight.value.copy(source)
-    u.uKeyAxis.value.copy(source).sub(V(...aim)).normalize()
-    shadowCam.position.copy(source)
+    setupLight.set(key[0], key[1], key[2])
+    setupAim.set(aim[0], aim[1], aim[2])
+    u.uKeyLight.value.copy(setupLight)
+    u.uKeyAxis.value.copy(setupLight).sub(setupAim).normalize()
+    shadowCam.position.copy(setupLight)
     // Centre the frustum on the keyboard as seen from the lamp. The keys
     // nearest to it occupy a much larger angle than the ones at the far end.
-    shadowCam.lookAt(Math.sign(source.x) * 230, 0, -114)
+    shadowCam.lookAt(Math.sign(setupLight.x) * 230, 0, -114)
     shadowCam.updateMatrixWorld()
     u.uLightVP.value.multiplyMatrices(shadowCam.projectionMatrix, shadowCam.matrixWorldInverse)
     // In light space, the penumbra radius is proportional to the difference
@@ -267,8 +331,10 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
   let focus = 900
   let scale = 1
   let hands = true
-  let lastSnapshot: PoseSnapshot | undefined
+  const lastSnapshot = createPoseSnapshot()
+  let hasSnapshot = false
   let blend: { from: PoseSnapshot; start: number; duration: number } | undefined
+  const palmOffset = V()
 
   function drawPerformer(t: number, allowBlend: boolean) {
     player.at(t)
@@ -280,13 +346,17 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
         player.blendFrom(blend.from, progress)
       }
     }
-    if (allowBlend) lastSnapshot = player.snapshot()
+    if (allowBlend) {
+      player.captureInto(lastSnapshot)
+      hasSnapshot = true
+    }
     figure.update(player, t)
     for (let i = 0; i < 2; i++) {
       const hand = i === 0 ? player.left : player.right
       const side = i === 0 ? -1 : 1
       const palm = u.uPalms.value[i].copy(hand.origin)
-      palm.add(V(0, 0, -68).applyQuaternion(hand.rot))
+      palmOffset.set(0, 0, -68).applyQuaternion(hand.rot)
+      palm.add(palmOffset)
       palm.x *= side
       for (let j = 0; j < 5; j++) {
         u.uPads.value[i * 5 + j].copy(hand.pads[j]).x *= side
@@ -323,21 +393,32 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
   }
   let frameTime = 0
   return {
-    ready,
+    get ready() {
+      allReady ??= Promise.all(shots.map((angle) => ensureAngle(angle))).then(() => {})
+      return allReady
+    },
     get transitioning() {
       return !!blend && performance.now() - blend.start < blend.duration
     },
     transition(durationMs = 850) {
-      if (durationMs > 0 && lastSnapshot) {
-        blend = { from: lastSnapshot, start: performance.now(), duration: durationMs }
+      if (durationMs > 0 && hasSnapshot) {
+        blend = {
+          from: clonePoseSnapshot(lastSnapshot),
+          start: performance.now(),
+          duration: durationMs,
+        }
       }
     },
     cancelTransition() {
       blend = undefined
     },
     setNotes(notes, transitionMs = 0) {
-      if (transitionMs > 0 && lastSnapshot) {
-        blend = { from: lastSnapshot, start: performance.now(), duration: transitionMs }
+      if (transitionMs > 0 && hasSnapshot) {
+        blend = {
+          from: clonePoseSnapshot(lastSnapshot),
+          start: performance.now(),
+          duration: transitionMs,
+        }
       } else {
         blend = undefined
       }
@@ -361,6 +442,7 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
     },
     frame(t, view, shutter = 0) {
       const cut = director.at(t, view)
+      if (!plates.has(cut.angle)) void ensureAngle(cut.angle).catch(() => {})
       const angle = plates.has(cut.angle) ? cut.angle : 'treble'
       if (angle !== actual) setup(angle)
       focus = focusAt(t)
@@ -372,6 +454,7 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
       for (let i = 0; i < count; i++) {
         expose(t + shutter * ((i + 0.5) / count - 0.5), i, allowBlend)
       }
+      scheduleBackgroundPrefetch()
     },
     dispose() {
       disposed = true

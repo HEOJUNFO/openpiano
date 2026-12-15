@@ -75,23 +75,27 @@ void main(){
   float z=lengthAt(p);
   float radius=amount(z);
   vec3 color=texture2D(uColor,p).rgb;
-  vec3 sum=color*color*1.2;
-  float divisor=1.2;
-  float phase=dither(gl_FragCoord.xy+uSeed*7.)*6.283185;
-  const int taps=40;
-  for(int i=0;i<taps;i++){
-    float r=sqrt((float(i)+.5)/float(taps));
-    float a=float(i)*2.3999632+phase;
-    vec2 q=p+px*vec2(cos(a),sin(a))*r*(radius+.5);
-    float dz=lengthAt(q);
-    vec3 c=texture2D(uColor,q).rgb;
-    // A sharp object in front must not spread over the soft area behind it.
-    float weight=1.-.93*smoothstep(6.,76.,z-dz)*smoothstep(1.,4.,radius-amount(dz));
-    weight*=1.+1.5*smoothstep(.7,1.,max(c.r,max(c.g,c.b)));
-    sum+=weight*c*c;
-    divisor+=weight;
+  if(radius>.12){
+    vec3 sum=color*color*1.2;
+    float divisor=1.2;
+    float phase=dither(gl_FragCoord.xy+uSeed*7.)*6.283185;
+    int taps=radius<2.4?16:28;
+    float invTaps=1./float(taps);
+    for(int i=0;i<28;i++){
+      if(i>=taps)break;
+      float r=sqrt((float(i)+.5)*invTaps);
+      float a=float(i)*2.3999632+phase;
+      vec2 q=p+px*vec2(cos(a),sin(a))*r*(radius+.5);
+      float dz=lengthAt(q);
+      vec3 c=texture2D(uColor,q).rgb;
+      // A sharp object in front must not spread over the soft area behind it.
+      float weight=1.-.93*smoothstep(6.,76.,z-dz)*smoothstep(1.,4.,radius-amount(dz));
+      weight*=1.+1.5*smoothstep(.7,1.,max(c.r,max(c.g,c.b)));
+      sum+=weight*c*c;
+      divisor+=weight;
+    }
+    color=mix(color,sqrt(sum/divisor),smoothstep(.12,1.42,radius));
   }
-  color=mix(color,sqrt(sum/divisor),smoothstep(.12,1.42,radius));
   // Keep the distance for the air and the dust. The reciprocal is exact near the lens.
   gl_FragColor=vec4(color,clamp(400./z,0.,1.));
 }

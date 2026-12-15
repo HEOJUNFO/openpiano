@@ -37,7 +37,7 @@ float lightAt(vec3 pos,float slope,float spread){
   float s=sin(seed),c=cos(seed);
   mat2 turn=mat2(c,s,-s,c);
   float result=0.;
-  const int samples=40;
+  const int samples=24;
   for(int j=0;j<samples;j++){
     vec2 offset=turn*disk(j,samples)*ext;
     result+=texture(uShadow,vec3(q.xy+offset,q.z-bias));
@@ -495,6 +495,19 @@ void main(){
   vec3 n=normalize(N);
   vec3 v=normalize(cameraPosition-P);
   vec3 l=normalize(uKeyLight-P);
+  // Key-top reflections are heavily mip-blurred, so skip high-frequency pores,
+  // subsurface transmission, and 24-tap PCF shadow queries during that pass.
+  if(uReflection){
+    float nl=sat(dot(n,l));
+    vec3 key=vec3(1.,.807,.677)*1.47*keyPower(l);
+    vec3 base=vec3(.46,.22,.17);
+    vec3 rgb=base*(key*(.12+.88*nl)+vec3(.16,.12,.10));
+    rgb*=mix(.16,1.,smoothstep(-5.,19.,P.y));
+    rgb*=1.-.56*smoothstep(20.,53.,S.z);
+    rgb/=1.+max(rgb-.385,vec3(0.))*.94;
+    gl_FragColor=vec4(sqrt(max(rgb,vec3(0.))),1.);
+    return;
+  }
   float nail=smoothstep(.29,.66,bio.x);
   float edge=sin(nail*PI);
   float vein=bio.y;
@@ -581,6 +594,11 @@ void main(){
   vec3 l=normalize(uKeyLight-P);
   float glow=pow(sat(1.-abs(dot(n,v))),3.);
   float d=sat(dot(n,l));
+  if(uReflection){
+    vec3 col=vec3(.022,.025,.032)+vec3(.11,.115,.13)*d+vec3(.15,.13,.11)*glow*d;
+    gl_FragColor=vec4(col*uShade,1.);
+    return;
+  }
   // Cylindrical coordinates stay on the fabric as the sleeve bends.
   bool cuff=abs(uCuff)>.5;
   vec3 weave=cloth*(cuff?vec3(44.,38.,60.):vec3(55.,52.,624.));

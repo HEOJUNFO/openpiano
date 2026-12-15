@@ -69,8 +69,9 @@ export function imageUrl(angle: Angle, empty = false) {
   return path + 'upright/' + angle + (empty ? '-open' : '') + '.webp?v=17'
 }
 
+const loader = new TextureLoader()
+
 export async function lightmaps(angle: Angle): Promise<Plates> {
-  const loader = new TextureLoader()
   const [lit, empty] = await Promise.all(
     [false, true].map((empty) => loader.loadAsync(imageUrl(angle, empty))),
   )

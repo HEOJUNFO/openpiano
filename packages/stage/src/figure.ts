@@ -27,53 +27,72 @@ class Fabric extends BufferGeometry {
   private readonly rows: number
   private readonly around: number
   private readonly attr: BufferAttribute
-  constructor(rows: number, around: number) {
+  private readonly profile: Float32Array
+  private readonly point = V()
+  private readonly tangent = V()
+  private readonly lat = V()
+  private readonly depth = V()
+
+  constructor(
+    rows: number,
+    around: number,
+    shape: (t: number, a: number) => [number, number],
+  ) {
     super()
     this.rows = rows
     this.around = around
     this.attr = new BufferAttribute(new Float32Array(rows * around * 3), 3)
     this.attr.setUsage(DynamicDrawUsage)
     this.setAttribute('position', this.attr)
-    const tri = []
-    const cloth = []
+    this.profile = new Float32Array(rows * around * 2)
+    const tri: number[] = []
+    const cloth = new Float32Array(rows * around * 3)
     for (let r = 0; r < rows; r++) {
+      const t = r / (rows - 1)
       for (let j = 0; j < around; j++) {
         const angle = (j / around) * radians
-        cloth.push(Math.cos(angle),Math.sin(angle),r/(rows-1))
-        if (r === rows-1) continue
-        const a = r * around + j,
-          b = r * around + ((j + 1) % around)
+        const ca = Math.cos(angle)
+        const sa = Math.sin(angle)
+        const idx = r * around + j
+        cloth[idx * 3] = ca
+        cloth[idx * 3 + 1] = sa
+        cloth[idx * 3 + 2] = t
+        // Cross-section folds depend only on grid coordinates, never on score time.
+        const [w, h] = shape(t, angle)
+        this.profile[idx * 2] = ca * w
+        this.profile[idx * 2 + 1] = sa * h
+        if (r === rows - 1) continue
+        const a = idx
+        const b = r * around + ((j + 1) % around)
         tri.push(a, b, a + around, b, b + around, a + around)
       }
     }
-    this.setAttribute('aCloth', new BufferAttribute(new Float32Array(cloth),3))
+    this.setAttribute('aCloth', new BufferAttribute(cloth, 3))
     this.setIndex(tri)
   }
-  surface(
-    curve: CatmullRomCurve3,
-    shape: (t: number, a: number) => [number, number, number?, number?],
-  ) {
-    const point = V(),
-      tangent = V(),
-      lat = V(),
-      depth = V()
-    for (let i = 0; i < this.rows; i++) {
-      const t = i / (this.rows - 1)
+
+  surface(curve: CatmullRomCurve3) {
+    const pos = this.attr.array as Float32Array
+    const profile = this.profile
+    const { point, tangent, lat, depth, rows, around } = this
+    for (let i = 0; i < rows; i++) {
+      const t = i / (rows - 1)
       curve.getPoint(t, point)
       curve.getTangent(t, tangent)
       lat.set(1, 0, 0).addScaledVector(tangent, -tangent.x).normalize()
       depth.crossVectors(tangent, lat)
-      for (let j = 0; j < this.around; j++) {
-        const a = (j / this.around) * radians
-        const [w, h, dz = 0, dy = 0] = shape(t, a)
-        const u = Math.cos(a) * w,
-          v = Math.sin(a) * h
-        this.attr.setXYZ(
-          i * this.around + j,
-          point.x + u * lat.x + v * depth.x,
-          point.y + u * lat.y + v * depth.y + dy,
-          point.z + u * lat.z + v * depth.z + dz,
-        )
+      const px = point.x, py = point.y, pz = point.z
+      const lx = lat.x, ly = lat.y, lz = lat.z
+      const dx = depth.x, dy = depth.y, dz = depth.z
+      const rowBase = i * around
+      for (let j = 0; j < around; j++) {
+        const idx = rowBase + j
+        const u = profile[idx * 2]
+        const v = profile[idx * 2 + 1]
+        const out = idx * 3
+        pos[out] = px + u * lx + v * dx
+        pos[out + 1] = py + u * ly + v * dy
+        pos[out + 2] = pz + u * lz + v * dz
       }
     }
     this.attr.needsUpdate = true
@@ -86,11 +105,12 @@ function fabric(
   uniforms: Uniforms,
   rows: number,
   around: number,
+  shape: (t: number, a: number) => [number, number],
   shade = 1,
   fragmentShader = clothFragment,
   cuff = 0,
 ) {
-  const geo = new Fabric(rows, around)
+  const geo = new Fabric(rows, around, shape)
   const mat = new ShaderMaterial({
     vertexShader: clothVertex,
     fragmentShader,
@@ -188,9 +208,11 @@ function wristHair(hand: BufferGeometry, uniforms: Uniforms, side: number) {
 }
 
 function arm(scene: Group, geometry: BufferGeometry, uniforms: Uniforms, side: number) {
-  const shirt = fabric(scene, uniforms, 86, 44)
-  const cuff = fabric(scene, uniforms, 37, 84, 1.23, clothFragment, side)
-  const button = cuffButton(scene,uniforms)
+  const shirt = fabric(scene, uniforms, 72, 36, folds)
+  const cuffRows = 25
+  const cuffAround = 42
+  const cuff = fabric(scene, uniforms, cuffRows, cuffAround, (t, a) => cuffShape(t, a, side), 1.23, clothFragment, side)
+  const button = cuffButton(scene, uniforms)
   const bones = new Float32Array(17 * 8)
   const rotation = new Quaternion()
   const translation = new Quaternion()
@@ -201,10 +223,25 @@ function arm(scene: Group, geometry: BufferGeometry, uniforms: Uniforms, side: n
     uniforms: { ...uniforms, uBones: { value: bones } },
   })
   const hand = new Mesh(geometry, skin)
-  hand.add(wristHair(geometry,skin.uniforms,side))
+  hand.add(wristHair(geometry, skin.uniforms, side))
   hand.frustumCulled = false
   hand.scale.x = side
   scene.add(hand)
+
+  // Pre-allocate spline control points and scratch vectors to avoid per-frame GC churn.
+  const wrist = V()
+  const elbow = V()
+  const z = V()
+  const shirtPts = Array.from({ length: 7 }, () => V())
+  const shirtCurve = new CatmullRomCurve3(shirtPts)
+  const cuffPts = Array.from({ length: 4 }, () => V())
+  const cuffCurve = new CatmullRomCurve3(cuffPts)
+  const buttonNormal = V()
+  const buttonUp = V(0, 1, 0)
+  const cuffOffsets = [39, 59, 79, 99] as const
+  // Exact placket location: midpoint row (t = 0.5) and angle matching 4/84 (right) or 38/84 (left).
+  const buttonVertex = 12 * cuffAround + (side > 0 ? 2 : 19)
+
   return (joints: HandPose, shoulder: Vector3) => {
     // Each rigid bone transform is a dual quaternion. Blending these keeps
     // the flesh at the base of a bent finger from collapsing into the joint.
@@ -214,40 +251,41 @@ function arm(scene: Group, geometry: BufferGeometry, uniforms: Uniforms, side: n
       translation.set(e[12] / 2, e[13] / 2, e[14] / 2, 0).multiply(rotation)
       translation.toArray(bones, i * 8 + 4)
     }
-    const wrist = joints.origin.clone()
-    const elbow = joints.elbow.clone()
+    wrist.copy(joints.origin)
+    elbow.copy(joints.elbow)
     wrist.x *= side
     elbow.x *= side
-    const z = elbow.clone().sub(wrist).normalize()
-    const start = wrist.clone().addScaledVector(z, 85)
-    const upper = elbow
-      .clone()
-      .lerp(shoulder, 0.57)
-      .add(V(side * 6, 0, 5))
-    const bend = elbow
-      .clone()
-      .lerp(shoulder, 0.13)
-      .add(V(5 * side, 0, 6))
-    shirt.geo.surface(
-      new CatmullRomCurve3([
-        start,
-        start.clone().lerp(elbow, 0.4),
-        elbow.clone().lerp(wrist, 0.21),
-        bend,
-        upper,
-        shoulder.clone().add(V(7 * side, -9, 2)),
-        shoulder.clone().add(V(-44 * side, 37, 16)),
-      ]),
-      folds,
+    z.subVectors(elbow, wrist).normalize()
+
+    shirtPts[0].copy(wrist).addScaledVector(z, 85)
+    shirtPts[1].lerpVectors(shirtPts[0], elbow, 0.4)
+    shirtPts[2].lerpVectors(elbow, wrist, 0.21)
+    shirtPts[3].lerpVectors(elbow, shoulder, 0.13).set(
+      shirtPts[3].x + 5 * side,
+      shirtPts[3].y,
+      shirtPts[3].z + 6,
     )
-    const seam = new CatmullRomCurve3([39,59,79,99].map((d)=>wrist.clone().addScaledVector(z,d)))
-    cuff.geo.surface(seam,(t,a)=>cuffShape(t,a,side))
+    shirtPts[4].lerpVectors(elbow, shoulder, 0.57).set(
+      shirtPts[4].x + 6 * side,
+      shirtPts[4].y,
+      shirtPts[4].z + 5,
+    )
+    shirtPts[5].set(shoulder.x + 7 * side, shoulder.y - 9, shoulder.z + 2)
+    shirtPts[6].set(shoulder.x - 44 * side, shoulder.y + 37, shoulder.z + 16)
+    shirt.geo.surface(shirtCurve)
+
+    for (let k = 0; k < 4; k++) {
+      cuffPts[k].copy(wrist).addScaledVector(z, cuffOffsets[k])
+    }
+    cuff.geo.surface(cuffCurve)
+
     // Mount the button directly on the placket, including its twist and
     // the local slope of the cloth as the forearm moves.
-    const at = 18*84+(side>0 ? 4 : 38)
-    const normal = V().fromBufferAttribute(cuff.geo.attributes.normal, at)
-    button.position.fromBufferAttribute(cuff.geo.attributes.position, at).addScaledVector(normal,-.33)
-    button.quaternion.setFromUnitVectors(V(0,1,0),normal)
+    buttonNormal.fromBufferAttribute(cuff.geo.attributes.normal, buttonVertex)
+    button.position
+      .fromBufferAttribute(cuff.geo.attributes.position, buttonVertex)
+      .addScaledVector(buttonNormal, -0.33)
+    button.quaternion.setFromUnitVectors(buttonUp, buttonNormal)
   }
 }
 
@@ -255,19 +293,18 @@ export function makeFigure(geometry: BufferGeometry, uniforms: Uniforms) {
   const scene = new Group()
   const left = arm(scene, geometry, uniforms, -1)
   const right = arm(scene, geometry, uniforms, 1)
+  const leftShoulder = V()
+  const rightShoulder = V()
   return {
     scene,
     update: (player: Performer, t: number) => {
       const bow = 0.013 * Math.sin(t * 1.58) + 0.008 * Math.cos(t * 2.34)
       const backZ = -3.5 * Math.cos(t * 1.97) + 190 * bow
-      const shoulder = (s: number) =>
-        V(
-          167 * s + player.lean * 0.83,
-          266 - s * player.lean * 0.17,
-          394 + backZ + 272 * bow,
-        )
-      left(player.left, shoulder(-1))
-      right(player.right, shoulder(1))
+      const sz = 394 + backZ + 272 * bow
+      leftShoulder.set(-167 + player.lean * 0.83, 266 + player.lean * 0.17, sz)
+      rightShoulder.set(167 + player.lean * 0.83, 266 - player.lean * 0.17, sz)
+      left(player.left, leftShoulder)
+      right(player.right, rightShoulder)
     },
   }
 }
