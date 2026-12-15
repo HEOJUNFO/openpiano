@@ -909,7 +909,8 @@ function blendHandPose(hand: HandPose, from: HandSnapshot, alpha: number) {
   hand.origin.y += lift
   hand.elbow.lerpVectors(from.elbow, hand.elbow, s)
   hand.elbow.y += lift * 0.45
-  hand.rot.slerpQuaternions(from.rot, hand.rot, s).normalize()
+  // `slerpQuaternions` writes its first input to the target. The target must not be an input.
+  hand.rot.slerp(from.rot, 1 - s).normalize()
   boneMatrix(hand.bones[0], zero, hand.origin, hand.rot)
 
   for (let i = 0; i < digits.length; i++) {
@@ -919,7 +920,7 @@ function blendHandPose(hand: HandPose, from: HandSnapshot, alpha: number) {
     for (let j = 0; j < 3; j++) {
       const idx = 1 + i * 3 + j
       blendQuat.setFromRotationMatrix(hand.bones[idx])
-      blendQuat.slerpQuaternions(from.boneRots[idx], blendQuat, s).normalize()
+      blendQuat.slerp(from.boneRots[idx], 1 - s).normalize()
       boneMatrix(hand.bones[idx], d.joints[j], points[j], blendQuat)
       blendDir.copy(d.dirs[j]).applyQuaternion(blendQuat).multiplyScalar(d.length[j])
       points[j + 1].copy(points[j]).add(blendDir)

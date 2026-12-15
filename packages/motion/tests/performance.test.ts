@@ -101,6 +101,31 @@ test('Live pose blending preserves exact phalanx bone lengths and interpolates s
   }
 })
 
+test('A live pose blend turns the wrists and the fingers, and ends at the new pose', () => {
+  const { player } = performance()
+  const turns = () => {
+    const pose = player.snapshot()
+    return [pose.left, pose.right].flatMap((hand) => [hand.rot, ...hand.boneRots.slice(1, 16)])
+  }
+  player.at(0)
+  const from = player.snapshot()
+  const start = turns()
+  player.at(42.52)
+  const end = turns()
+  const blended = (alpha: number) => {
+    player.at(42.52)
+    player.blendFrom(from, alpha)
+    return turns()
+  }
+  const last = blended(0.99)
+  const middle = blended(0.5)
+  for (const [i, turn] of end.entries()) {
+    const whole = start[i].angleTo(turn)
+    assert.ok(last[i].angleTo(turn) < 0.002 + whole * 0.01, `joint ${i} jumps at the end`)
+    assert.ok(Math.abs(middle[i].angleTo(turn) - whole / 2) < 0.002, `joint ${i} is not halfway`)
+  }
+})
+
 test('Wrists glide monotonically across chord rests and arpeggios without neutral detours or mid-move pauses', () => {
   // 1. Ballade No. 1 (048.mid): 2.6 s right-hand rests stay poised over the keyboard and
   // glide directly between calibrated chord poses without diving to the lap or reversing.
