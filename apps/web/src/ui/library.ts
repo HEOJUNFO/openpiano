@@ -22,20 +22,70 @@ export function createLibrary(pieces: readonly Piece[], choose: (piece: Piece) =
   const title = button('score')
   // A touch screen shows its keyboard when the search field gets the focus.
   const touch = matchMedia('(pointer: coarse)')
-  const rows: { piece: Piece; row: HTMLButtonElement; text: string }[] = []
+  const rows: { piece: Piece; row: HTMLButtonElement; text: string; groupIndex: number }[] = []
+  const groups: HTMLElement[] = []
   let current: Piece | undefined
+  let built = false
 
   const shown = () => rows.filter((r) => !r.row.hidden).map((r) => r.row)
 
+  function ensureBuilt() {
+    if (built) return
+    built = true
+    const frag = document.createDocumentFragment()
+    let group: HTMLElement | undefined
+    let composer: string | undefined
+    for (const piece of pieces) {
+      if (piece.composer !== composer) {
+        composer = piece.composer
+        group = document.createElement('section')
+        const heading = document.createElement('h3')
+        heading.textContent = composer
+        group.append(heading)
+        groups.push(group)
+        frag.append(group)
+      }
+      const row = document.createElement('button')
+      row.type = 'button'
+      row.className = 'work'
+      if (piece === current) row.setAttribute('aria-current', 'true')
+      const name = document.createElement('span')
+      name.textContent = piece.title
+      const length = document.createElement('time')
+      length.textContent = labelTime(piece.seconds)
+      row.append(name, length)
+      row.onclick = (e) => {
+        choose(piece)
+        // A key press has no click count. The keyboard gets the focus back on the title.
+        hide(e.detail === 0)
+      }
+      group!.append(row)
+      rows.push({
+        piece,
+        row,
+        text: normalizeSearchText(piece.composer + ' ' + piece.title),
+        groupIndex: groups.length - 1,
+      })
+    }
+    list.append(frag)
+    filter()
+  }
+
   function filter() {
+    if (!built) return
     const words = normalizeSearchText(find.value).split(' ').filter(Boolean)
+    const groupVisible = new Uint16Array(groups.length)
     let count = 0
     for (const r of rows) {
-      r.row.hidden = !words.every((word) => r.text.includes(word))
-      if (!r.row.hidden) count++
+      const hidden = !words.every((word) => r.text.includes(word))
+      r.row.hidden = hidden
+      if (!hidden) {
+        count++
+        groupVisible[r.groupIndex]++
+      }
     }
-    for (const group of list.children) {
-      ;(group as HTMLElement).hidden = !group.querySelector('.work:not([hidden])')
+    for (let i = 0; i < groups.length; i++) {
+      groups[i].hidden = groupVisible[i] === 0
     }
     el('none').hidden = count > 0
     el('count').textContent = words.length ? count + ' of ' + rows.length : rows.length + ' pieces'
@@ -44,6 +94,7 @@ export function createLibrary(pieces: readonly Piece[], choose: (piece: Piece) =
 
   function show() {
     if (!panel.hidden) return
+    ensureBuilt()
     panel.hidden = false
     title.setAttribute('aria-expanded', 'true')
     // Put the row of the current piece in the middle of the list.
@@ -63,35 +114,6 @@ export function createLibrary(pieces: readonly Piece[], choose: (piece: Piece) =
       filter()
     }
   }
-
-  let group: HTMLElement | undefined
-  let composer: string | undefined
-  for (const piece of pieces) {
-    if (piece.composer !== composer) {
-      composer = piece.composer
-      group = document.createElement('section')
-      const heading = document.createElement('h3')
-      heading.textContent = composer
-      group.append(heading)
-      list.append(group)
-    }
-    const row = document.createElement('button')
-    row.type = 'button'
-    row.className = 'work'
-    const name = document.createElement('span')
-    name.textContent = piece.title
-    const length = document.createElement('time')
-    length.textContent = labelTime(piece.seconds)
-    row.append(name, length)
-    row.onclick = (e) => {
-      choose(piece)
-      // A key press has no click count. The keyboard gets the focus back on the title.
-      hide(e.detail === 0)
-    }
-    group!.append(row)
-    rows.push({ piece, row, text: normalizeSearchText(piece.composer + ' ' + piece.title) })
-  }
-  filter()
 
   const pair = title.parentElement!
   title.onclick = () => (panel.hidden ? show() : hide())

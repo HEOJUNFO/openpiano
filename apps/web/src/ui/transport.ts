@@ -9,16 +9,30 @@ export interface Timeline {
 /** Show the play position on the thin line of the timeline. */
 export function createTimeline(): Timeline {
   let duration = 0
+  let totalLabel = ''
+  let lastSecond = -1
+  let lastPercent = ''
   const seek = input('seek')
   const track = seek.parentElement!
+  const elapsed = el('elapsed')
+  const total = el('total')
   const tip = el('hoverTime')
 
   function setTime(t: number) {
     if (!duration) return
-    el('elapsed').textContent = labelTime(t)
+    const sec = Math.floor(Math.max(0, t))
+    if (sec !== lastSecond) {
+      lastSecond = sec
+      const label = labelTime(t)
+      elapsed.textContent = label
+      seek.setAttribute('aria-valuetext', label + ' of ' + totalLabel)
+    }
     seek.value = String(t)
-    seek.setAttribute('aria-valuetext', labelTime(t) + ' of ' + labelTime(duration))
-    track.style.setProperty('--p', Math.min(1, t / duration) * 100 + '%')
+    const pct = (Math.min(1, t / duration) * 100).toFixed(2) + '%'
+    if (pct !== lastPercent) {
+      lastPercent = pct
+      track.style.setProperty('--p', pct)
+    }
   }
 
   seek.onpointermove = (e) => {
@@ -34,8 +48,11 @@ export function createTimeline(): Timeline {
     setTime,
     load(score: Score) {
       duration = score.duration
+      totalLabel = labelTime(duration)
+      lastSecond = -1
+      lastPercent = ''
       seek.max = String(duration)
-      el('total').textContent = labelTime(duration)
+      total.textContent = totalLabel
       setTime(0)
     },
   }
@@ -56,6 +73,11 @@ export function bindPopover(triggerId: string, panelId: string): (restoreFocus?:
 
   toggle.onclick = () => {
     if (!panel.hidden) return close()
+    // Hydrate deferred preview thumbnails the first time the popover opens.
+    for (const img of panel.querySelectorAll<HTMLImageElement>('img[data-src]')) {
+      img.src = img.dataset.src!
+      delete img.dataset.src
+    }
     panel.hidden = false
     toggle.setAttribute('aria-expanded', 'true')
     items()[0]?.focus({ preventScroll: true })
@@ -106,7 +128,8 @@ export function createRadioGroup<T extends string>(
         const thumb = new Image()
         thumb.alt = ''
         thumb.loading = 'lazy'
-        thumb.src = src
+        thumb.decoding = 'async'
+        thumb.dataset.src = src
         b.append(thumb)
       } else {
         const tile = document.createElement('span')

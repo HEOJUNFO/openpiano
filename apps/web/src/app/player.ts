@@ -46,8 +46,10 @@ export class PlayerController {
   private animationFrame = 0
   private transitionFrame = 0
   private playbackSeq = 0
-  private activeWorker: Worker | undefined
+  private worker: Worker | undefined
+  private workerBusy = false
   private lastVolume = 0.85
+  private angleErrorShown = false
 
   constructor(deps: PlayerDeps) {
     this.canvas = deps.canvas
@@ -64,15 +66,19 @@ export class PlayerController {
     this.chrome.setVolume(this.piano.volume)
     this.chrome.setHands(this.handsVisible)
 
-    this.stageReady = createStage(this.canvas)
+    this.stageReady = createStage(this.canvas, {
+      onAngleReady: () => this.draw(),
+      onAngleError: () => {
+        if (this.angleErrorShown) return
+        this.angleErrorShown = true
+        this.chrome.notify('Some cameras could not load. Reload to try again.')
+      },
+    })
     this.stageReady
       .then((stage) => {
         this.stageInstance = stage
         stage.showHands(this.handsVisible)
         this.resize()
-        stage.ready
-          .then(() => this.draw())
-          .catch(() => this.chrome.notify('Some cameras could not load. Reload to try again.'))
       })
       .catch(() => {
         this.chrome.setStatus()
@@ -233,7 +239,7 @@ export class PlayerController {
     const piece = source instanceof File ? undefined : source
     this.autoStarting = start
     this.chrome.clearNotice()
-    this.terminateWorker()
+    if (this.workerBusy) this.terminateWorker()
     this.stop()
     this.isLoading = true
     this.chrome.setLoading(true, !!this.scoreData)
@@ -284,7 +290,8 @@ export class PlayerController {
       if (smooth && stage.transitioning) this.animateTransition()
       this.chrome.setStatus()
       loaded = true
-      void this.piano.prepare().catch((err) => {
+      // Pre-warm only the opening window at load; remaining samples stream once playback begins.
+      void this.piano.prepareWindow(0, 12).catch((err) => {
         if (seq === this.loadToken) {
           this.chrome.notify(
             err instanceof Error ? err.message : 'The piano sounds could not load.',
@@ -298,7 +305,6 @@ export class PlayerController {
       this.chrome.notify(fault)
     } finally {
       if (seq === this.loadToken) {
-        this.terminateWorker()
         this.isLoading = false
         this.autoStarting = false
         this.chrome.setLoading(false, !!this.scoreData)
@@ -392,8 +398,9 @@ export class PlayerController {
   }
 
   private terminateWorker() {
-    this.activeWorker?.terminate()
-    this.activeWorker = undefined
+    this.worker?.terminate()
+    this.worker = undefined
+    this.workerBusy = false
   }
 
   private async readSourceBytes(source: File | Piece): Promise<ArrayBuffer> {
@@ -407,13 +414,18 @@ export class PlayerController {
     bytes: ArrayBuffer,
     name: string,
   ): Promise<{ score: MidiScore; notes: PlayedNote[]; skipped: number }> {
-    const worker = (this.activeWorker = new Worker(
+    const worker = (this.worker ??= new Worker(
       new URL('../workers/read.worker.ts', import.meta.url),
       { type: 'module' },
     ))
+    this.workerBusy = true
     return new Promise((resolve, reject) => {
-      worker.onerror = () => reject(Error('Cannot read the score. Try a different MIDI file.'))
+      worker.onerror = () => {
+        this.terminateWorker()
+        reject(Error('Cannot read the score. Try a different MIDI file.'))
+      }
       worker.onmessage = ({ data }: MessageEvent<WorkerResponse>) => {
+        this.workerBusy = false
         if ('error' in data) reject(Error(data.error))
         else resolve(data)
       }
