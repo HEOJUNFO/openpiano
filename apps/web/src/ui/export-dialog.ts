@@ -37,6 +37,7 @@ export function bindExportDialog(player: PlayerController, chrome: Chrome): HTML
   }
   movieDialog.onclose = () => {
     cancel?.abort()
+    revokeBlob()
   }
   button('cancel').onclick = () => {
     if (player.rendering) cancel?.abort()

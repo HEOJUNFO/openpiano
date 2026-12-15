@@ -48,6 +48,8 @@ export class PlayerController {
   private playbackSeq = 0
   private worker: Worker | undefined
   private workerBusy = false
+  private rejectWorker: ((err: Error) => void) | undefined
+  private loadAbort: AbortController | undefined
   private lastVolume = 0.85
   private angleErrorShown = false
 
@@ -122,6 +124,7 @@ export class PlayerController {
   }
 
   setView(view: View) {
+    if (this.isRendering) return
     this.currentView = view
     this.chrome.setCamera(view)
     this.onViewChange?.(view)
@@ -129,6 +132,7 @@ export class PlayerController {
   }
 
   setSpeed(speed: number) {
+    if (this.isRendering) return
     this.piano.speed = speed
     this.chrome.setSpeed(speed)
     this.onSpeedChange?.(speed)
@@ -145,6 +149,7 @@ export class PlayerController {
   }
 
   setHandsShown(shown: boolean) {
+    if (this.isRendering) return
     this.handsVisible = shown
     this.stageInstance?.showHands(shown)
     this.chrome.setHands(shown)
@@ -243,6 +248,8 @@ export class PlayerController {
     const piece = source instanceof File ? undefined : source
     this.autoStarting = start
     this.chrome.clearNotice()
+    this.loadAbort?.abort()
+    const loadAbort = (this.loadAbort = new AbortController())
     if (this.workerBusy) this.terminateWorker()
     this.stop()
     this.isLoading = true
@@ -253,7 +260,7 @@ export class PlayerController {
     let fault = ''
     const warnings: string[] = []
     try {
-      const bytes = await this.readSourceBytes(source)
+      const bytes = await this.readSourceBytes(source, loadAbort.signal)
       if (seq !== this.loadToken) return replaced
       const name = source instanceof File ? source.name : source.path
       const [result, stage] = await Promise.all([this.parseInWorker(bytes, name), this.stageReady])
@@ -349,6 +356,7 @@ export class PlayerController {
       },
       seek: (seconds) => this.seek(seconds, true),
       configure: (config) => {
+        if (this.isRendering) return
         if (config.camera) this.setView(config.camera)
         if (config.speed != null) this.setSpeed(config.speed)
         if (config.muted != null) {
@@ -402,14 +410,17 @@ export class PlayerController {
   }
 
   private terminateWorker() {
+    const rejectPending = this.rejectWorker
+    this.rejectWorker = undefined
     this.worker?.terminate()
     this.worker = undefined
     this.workerBusy = false
+    rejectPending?.(Error('A newer score replaced this score.'))
   }
 
-  private async readSourceBytes(source: File | Piece): Promise<ArrayBuffer> {
+  private async readSourceBytes(source: File | Piece, signal?: AbortSignal): Promise<ArrayBuffer> {
     if (source instanceof File) return source.arrayBuffer()
-    const response = await fetch(pieceUrl(source))
+    const response = await fetch(pieceUrl(source), { signal })
     if (!response.ok) throw Error('This piece could not load. Try again.')
     return response.arrayBuffer()
   }
@@ -424,12 +435,15 @@ export class PlayerController {
     ))
     this.workerBusy = true
     return new Promise((resolve, reject) => {
+      this.rejectWorker = reject
       worker.onerror = () => {
+        this.rejectWorker = undefined
         this.terminateWorker()
         reject(Error('Cannot read the score. Try a different MIDI file.'))
       }
       worker.onmessage = ({ data }: MessageEvent<WorkerResponse>) => {
         this.workerBusy = false
+        this.rejectWorker = undefined
         if ('error' in data) reject(Error(data.error))
         else resolve(data)
       }

@@ -50,8 +50,9 @@ const SPEED_PRESETS = {
 } as const
 const SPEED_KEYS = Object.keys(SPEED_PRESETS) as (keyof typeof SPEED_PRESETS)[]
 
-let selectCamera: ((view: View, notify?: boolean) => void) | undefined
-let selectSpeed: ((key: keyof typeof SPEED_PRESETS, notify?: boolean) => void) | undefined
+let selectCamera: ((view: View | undefined, notify?: boolean) => void) | undefined
+let selectSpeed:
+  ((key: keyof typeof SPEED_PRESETS | undefined, notify?: boolean) => void) | undefined
 
 player = new PlayerController({
   canvas,
@@ -62,7 +63,7 @@ player = new PlayerController({
   onViewChange: (view) => selectCamera?.(view, false),
   onSpeedChange: (speed) => {
     const key = SPEED_KEYS.find((k) => Number(k) === speed)
-    if (key) selectSpeed?.(key, false)
+    selectSpeed?.(key, false)
   },
 })
 
@@ -155,8 +156,11 @@ const bridge = connectMcpBridge(tools, {
     }
   },
 })
+const READ_ONLY_TOOLS = new Set(tools.filter((t) => t.readOnly).map((t) => t.name))
 shareTools(tools, bridge, {
-  onToolCall() {
+  onToolCall(name) {
+    if (READ_ONLY_TOOLS.has(name) || player.rendering) return
+    chrome.setAgentConnected(true)
     if (!manualOverride) chrome.setAgentMode(true)
   },
 })

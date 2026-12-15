@@ -36,6 +36,7 @@ export function createTimeline(): Timeline {
   }
 
   seek.onpointermove = (e) => {
+    if (seek.clientWidth <= 0) return
     const pos = Math.max(0, Math.min(1, e.offsetX / seek.clientWidth))
     tip.hidden = false
     tip.style.left = pos * 100 + '%'
@@ -80,7 +81,10 @@ export function bindPopover(triggerId: string, panelId: string): (restoreFocus?:
     }
     panel.hidden = false
     toggle.setAttribute('aria-expanded', 'true')
-    items()[0]?.focus({ preventScroll: true })
+    const current =
+      panel.querySelector<HTMLButtonElement>('button[aria-checked="true"]:not(:disabled)') ??
+      items()[0]
+    current?.focus({ preventScroll: true })
   }
   document.addEventListener('pointerdown', (e) => {
     if (!toggle.parentElement!.contains(e.target as Node)) close()
@@ -89,15 +93,24 @@ export function bindPopover(triggerId: string, panelId: string): (restoreFocus?:
     if (!toggle.parentElement!.contains(e.target as Node)) close()
   })
   panel.onkeydown = (e) => {
+    e.stopPropagation()
     if (e.key === 'Escape') {
       close(true)
       e.preventDefault()
     }
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    if (
+      e.key === 'ArrowDown' ||
+      e.key === 'ArrowUp' ||
+      e.key === 'ArrowRight' ||
+      e.key === 'ArrowLeft'
+    ) {
       e.preventDefault()
       const all = items()
+      if (!all.length) return
       const index = all.findIndex((b) => b === document.activeElement)
-      all[(index + all.length + (e.key === 'ArrowDown' ? 1 : -1)) % all.length].focus()
+      const step = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1
+      const next = all[((index < 0 ? 0 : index) + all.length + step) % all.length]
+      next.focus()
     }
   }
   return close
@@ -110,11 +123,18 @@ export function createRadioGroup<T extends string>(
   initial: T,
   onSelect: (key: T) => void,
   preview?: (key: T) => string,
-): (key: T, notify?: boolean) => void {
+): (key: T | undefined, notify?: boolean) => void {
   const rows: HTMLButtonElement[] = []
-  const choose = (key: T, fire = true) => {
-    for (const b of rows) b.setAttribute('aria-checked', String(b.dataset.key === key))
-    if (fire) onSelect(key)
+  const choose = (key: T | undefined, fire = true) => {
+    let matched = false
+    for (const b of rows) {
+      const checked = key !== undefined && b.dataset.key === key
+      if (checked) matched = true
+      b.setAttribute('aria-checked', String(checked))
+      b.tabIndex = checked ? 0 : -1
+    }
+    if (!matched && rows[0]) rows[0].tabIndex = 0
+    if (fire && key !== undefined) onSelect(key)
   }
 
   for (const key of Object.keys(items) as T[]) {

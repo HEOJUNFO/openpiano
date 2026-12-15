@@ -36,8 +36,9 @@ const SAMPLE_CREDIT =
 export async function makeMovie(job: RenderJob) {
   const { signal, width, canvas, piano, stage, from, to, progress, piece } = job
   const fps = job.fps
+  const speed = piano.speed
   const height = (width * 9) / 16
-  const duration = (to - from) / piano.speed
+  const duration = (to - from) / speed
   const baseRate = width >= 3840 ? 36_000_000 : width >= 1920 ? 13_000_000 : 6_500_000
   const videoRate = Math.round(baseRate * Math.sqrt(fps / 24))
   const audioRate = 192_000
@@ -73,14 +74,14 @@ export async function makeMovie(job: RenderJob) {
   await output.start()
   try {
     progress(0, 'Rendering audio')
-    const samples = await piano.render({ from, to, sampleRate: 48000, signal })
+    const samples = await piano.render({ from, to, speed, sampleRate: 48000, signal })
     signal.throwIfAborted()
     await soundtrack.add(samples)
     soundtrack.close()
     const count = Math.ceil(duration * fps)
     for (let i = 0; i < count; i++) {
       signal.throwIfAborted()
-      stage.frame(from + (i * piano.speed) / fps, job.view, (0.5 * piano.speed) / fps)
+      stage.frame(from + (i * speed) / fps, job.view, (0.5 * speed) / fps)
       // Keep the last frame on the same grid. A shorter interval can
       // round down to zero when the container uses one tick per frame.
       await source.add(i / fps, 1 / fps)

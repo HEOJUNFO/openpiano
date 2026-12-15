@@ -239,6 +239,7 @@
       <div id="screen">
         <canvas
           id="scene"
+          role="img"
           width="1280"
           height="720"
           aria-label="A pianist plays an upright piano with the front panel removed"
@@ -258,7 +259,7 @@
         <ul>
           <li>
             <strong>Photorealistic open-front upright piano:</strong> Six studio-lit camera angles
-            (Treble, Bass, Keys, Level, Overhead, and First-Person POV) plus an automatic Film
+            (Treble, Bass, Key level, Action, Overhead, and First person) plus an automatic Film
             director that cuts with the phrasing, pitch range, and rests of the music.
           </li>
           <li>
@@ -409,10 +410,10 @@
                 autocomplete="off"
                 spellcheck="false"
               />
-              <span id="count"></span>
+              <span id="count" aria-live="polite"></span>
             </label>
             <div id="pieces"></div>
-            <p id="none" hidden>No piece matches.</p>
+            <p id="none" role="status" aria-live="polite" hidden>No piece matches.</p>
           </div>
         </div>
         <div class="timeline">

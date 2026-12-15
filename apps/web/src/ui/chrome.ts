@@ -84,7 +84,10 @@ export function createChrome(onResize: () => void): Chrome {
     el('drop').hidden = true
     for (const id of ['details', 'movie']) {
       const dlg = document.getElementById(id) as HTMLDialogElement | null
-      if (dlg?.open) dlg.close()
+      if (!dlg?.open) continue
+      // Never abort an active video export when an agent queries or connects.
+      if (id === 'movie' && !el('encoding').hidden && el('save').hidden) continue
+      dlg.close()
     }
   }
 
