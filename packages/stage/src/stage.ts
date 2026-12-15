@@ -85,6 +85,8 @@ export interface Stage {
   transition(durationMs?: number): void
   cancelTransition(): void
   readonly transitioning: boolean
+  /** The time in milliseconds until the live blend ends, or 0 when no blend is in progress. */
+  readonly transitionLeft: number
   frame(t: number, view: View, shutter?: number): void
   /** Show or hide the performer. The keys and the action move in the two cases. */
   showHands(visible: boolean): void
@@ -417,6 +419,9 @@ export async function createStage(
     scene.background = null
     lens.draw(film, { focus, scale, time: frameTime, weight: 1 / (step + 1) }, step === 0)
   }
+  function transitionLeft() {
+    return blend ? Math.max(0, blend.start + blend.duration - performance.now()) : 0
+  }
   let frameTime = 0
   return {
     get ready() {
@@ -424,7 +429,10 @@ export async function createStage(
       return allReady
     },
     get transitioning() {
-      return !!blend && performance.now() - blend.start < blend.duration
+      return transitionLeft() > 0
+    },
+    get transitionLeft() {
+      return transitionLeft()
     },
     transition(durationMs = 850) {
       if (durationMs > 0 && hasSnapshot) {
