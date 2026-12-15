@@ -173,8 +173,30 @@ export class PlayerController {
 
   draw(t = this.piano.time) {
     if (!this.stageInstance || !this.scoreData || this.isRendering) return
-    this.stageInstance.frame(t, this.currentView)
+    this.stageInstance.frame(t - this.runIn(t), this.currentView)
     this.timeline.setTime(t)
+  }
+
+  /**
+   * The time before the start of the score that the stage draws while the hands move to it.
+   *
+   * At the start of a score with a note at 0 s, the key of that note is already down. The hands
+   * need time to arrive, so the stage draws the seconds before the note. The fingers then lift
+   * and press the key together with it.
+   */
+  private runIn(t: number) {
+    if (this.isPlaying || !this.handsVisible) return 0
+    if (this.scoreData!.notes.some((note) => note.time < t)) return 0
+    return (this.handsTravel() / 1000) * this.piano.speed
+  }
+
+  /** The time in milliseconds until the hands can play the next note in time. */
+  private handsTravel() {
+    const from = this.piano.time
+    const next = this.scoreData?.notes.find((note) => note.time >= from)
+    if (!next || !this.stageInstance) return 0
+    const lead = ((next.time - from) * 1000) / this.piano.speed
+    return Math.max(0, this.stageInstance.transitionLeft - lead)
   }
 
   resize() {
@@ -379,13 +401,7 @@ export class PlayerController {
    * with a note at 0 s plays that note before the hand is at the key.
    */
   private async handsArrive() {
-    if (!this.scoreData || !this.handsVisible) return
-    const from = this.piano.time
-    const next = this.scoreData.notes.find((note) => note.time >= from)
-    if (!next) return
-    const lead = ((next.time - from) * 1000) / this.piano.speed
-    const end = performance.now() + SCORE_TRANSITION - lead
-    while (!this.isPlaying && this.stageInstance?.transitioning && performance.now() < end) {
+    while (!this.isPlaying && this.handsVisible && this.handsTravel() > 0) {
       await new Promise((resolve) => setTimeout(resolve, 16))
     }
   }
