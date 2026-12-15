@@ -89,6 +89,7 @@ export class Instrument {
     const when = Math.max(earliest, start)
     const release = zero + sound.release / speed
     if (release + sound.decay <= when) return
+    if (this.liveSources && !this.bank.has(sound.sample)) return
     const sample = this.bank.get(sound.sample)
     const seconds = Math.min(sample.duration - sound.offset, sound.length) / sound.speed
     const end = Math.min(start + seconds, release + sound.decay)

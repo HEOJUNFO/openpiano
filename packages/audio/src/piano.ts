@@ -61,6 +61,7 @@ export class Piano {
   private rate = 1
   private level = 0.85
   private request = 0
+  private seeking = false
 
   load(score: Score) {
     this.pause()
@@ -75,6 +76,11 @@ export class Piano {
     await this.current().bank.prepare(progress)
   }
 
+  /** Warm only the samples needed around `[fromSeconds, fromSeconds + lookaheadSeconds]`. */
+  async prepareWindow(fromSeconds = 0, lookaheadSeconds = 12, progress?: Progress) {
+    await this.current().bank.prepareRange(fromSeconds, lookaheadSeconds, progress)
+  }
+
   get time() {
     const run = this.playback
     if (run) {
@@ -85,7 +91,7 @@ export class Piano {
   }
 
   get playing() {
-    return !!this.playback && this.time < this.current().duration
+    return (!!this.playback || this.seeking) && this.time < this.current().duration
   }
 
   /** False while the browser holds the audio clock, for example before a user gesture. */
@@ -122,22 +128,51 @@ export class Piano {
     if (this.position >= piece.duration) this.position = 0
     const request = ++this.request
     this.context ??= new AudioContext({ latencyHint: 'interactive' })
-    await Promise.all([this.context.resume(), piece.bank.prepare()])
-    if (this.request === request) this.start(this.context)
+    await Promise.all([
+      this.context.resume(),
+      piece.bank.prepareRange(this.position, 14 * this.rate),
+    ])
+    if (this.request === request) {
+      this.start(this.context)
+      // Keep streaming the remaining samples smoothly ahead of the playhead.
+      void piece.bank.prepare().catch(() => {})
+    }
   }
 
   pause() {
     this.request++
+    this.seeking = false
     this.position = this.time
     this.stop()
   }
 
   seek(seconds: number) {
-    const position = clamp(seconds, 0, this.current().duration)
-    const context = this.playback?.context
+    const piece = this.current()
+    const position = clamp(seconds, 0, piece.duration)
+    const active = !!this.playback || this.seeking
+    const context = this.playback?.context ?? this.context
+    this.request++
+    this.seeking = false
     this.stop()
     this.position = position
-    if (context) this.start(context)
+    if (!active || !context) return
+    if (piece.bank.hasRange(position, 10 * this.rate)) {
+      this.start(context)
+    } else {
+      const request = ++this.request
+      this.seeking = true
+      void piece.bank
+        .prepareRange(position, 14 * this.rate)
+        .then(() => {
+          if (this.request !== request) return
+          this.seeking = false
+          this.start(context)
+          void piece.bank.prepare().catch(() => {})
+        })
+        .catch(() => {
+          if (this.request === request) this.seeking = false
+        })
+    }
   }
 
   private start(context: AudioContext) {
