@@ -180,9 +180,18 @@ export function createChrome(onResize: () => void, onCloseManualPanels?: () => v
     onResize()
   }
 
+  let cinemaTimer = 0
   function setCinemaFrame(wide: boolean) {
+    const changed = player.classList.contains('cinema') !== wide
+    if (changed) {
+      player.classList.add('cinema-animating')
+      clearTimeout(cinemaTimer)
+      cinemaTimer = window.setTimeout(() => {
+        player.classList.remove('cinema-animating')
+      }, 620)
+    }
     player.classList.toggle('cinema', wide)
-    const text = wide ? 'Full height' : 'Wide frame 21:9'
+    const text = wide ? 'Exit cinematic' : 'Cinematic'
     button('frame').title = text + ' (W)'
     button('frame').setAttribute('aria-label', text)
     button('frame').setAttribute('aria-pressed', String(wide))

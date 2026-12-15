@@ -106,19 +106,51 @@ async function check(page, origin) {
   await closePanels(page)
   await checkHandLight(page)
   await layouts(page)
-  // The picture is as high as the window, or it is a 21:9 band.
+  // The picture is as high as the window, or it transitions to a 21:9 cinematic frame with HUD inside.
+  assert.equal((await page.textContent('#frame')).trim(), 'Cinematic')
   const shape = () =>
     page.evaluate(() => {
       const box = document.querySelector('#scene').getBoundingClientRect()
-      return [box.height / innerHeight, box.width / box.height]
+      const header = document.querySelector('header').getBoundingClientRect()
+      const transport = document.querySelector('.transport').getBoundingClientRect()
+      return {
+        share: box.height / innerHeight,
+        ratio: box.width / box.height,
+        scene: { top: box.top, bottom: box.bottom, left: box.left, right: box.right },
+        header: { top: header.top, bottom: header.bottom, left: header.left, right: header.right },
+        transport: {
+          top: transport.top,
+          bottom: transport.bottom,
+          left: transport.left,
+          right: transport.right,
+        },
+      }
     })
-  let [share, ratio] = await shape()
-  assert.ok(Math.abs(share - 1) < 0.01 && Math.abs(ratio - 16 / 9) < 0.01, 'full height')
+  let state = await shape()
+  assert.ok(
+    Math.abs(state.share - 1) < 0.01 && Math.abs(state.ratio - 16 / 9) < 0.01,
+    'full height',
+  )
   await page.click('#frame')
-  ;[share, ratio] = await shape()
-  assert.ok(share < 0.8 && Math.abs(ratio - 21 / 9) < 0.01, 'wide frame')
+  await page.waitForFunction(
+    () => !document.querySelector('#player').classList.contains('cinema-animating'),
+  )
+  state = await shape()
+  assert.ok(state.share < 0.8 && Math.abs(state.ratio - 21 / 9) < 0.01, 'cinematic frame')
+  assert.ok(state.header.top >= state.scene.top - 1, 'header sits inside top of cinematic frame')
+  assert.ok(
+    state.transport.bottom <= state.scene.bottom + 1,
+    'transport sits inside bottom of cinematic frame',
+  )
+  assert.ok(state.header.bottom < state.transport.top, 'header clears transport inside frame')
   assert.equal(await page.getAttribute('#frame', 'aria-pressed'), 'true')
   await page.keyboard.press('w')
+  await page.waitForFunction(
+    () => !document.querySelector('#player').classList.contains('cinema-animating'),
+  )
+  state = await shape()
+  assert.ok(state.header.top <= 1, 'header returns to viewport top')
+  assert.ok(state.transport.bottom >= 719, 'transport returns to viewport bottom')
   assert.equal(await page.getAttribute('#frame', 'aria-pressed'), 'false')
   // The hands button removes the performer from the picture and puts the performer back.
   const picture = () =>

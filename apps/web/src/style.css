@@ -194,6 +194,9 @@ svg {
   filter: drop-shadow(0 1px 2px #000b);
 }
 #player {
+  --cinema-y: 0px;
+  --cinema-x: 0px;
+  --cinema-ease: 0.55s cubic-bezier(0.22, 1, 0.36, 1);
   position: relative;
   height: 100dvh;
   width: 100%;
@@ -202,6 +205,10 @@ svg {
   /* No part of the player makes the page scroll. */
   overflow: hidden;
   overflow: clip;
+}
+#player.cinema {
+  --cinema-y: max(0px, (100dvh - 100vw * 9 / 21) / 2);
+  --cinema-x: max(0px, (100vw - 100dvh * 21 / 9) / 2);
 }
 /*
  * The controls stay out of view until the fonts and the icons are in place. They come into view
@@ -222,18 +229,22 @@ svg {
 }
 /* Full height: the picture has the height of the window. A narrow window hides its two sides. */
 #scene {
-  height: 100%;
-  aspect-ratio: 16/9;
+  width: calc(100dvh * 16 / 9);
+  height: 100dvh;
   display: block;
-  user-select: none;
-}
-/* Wide frame: a 21:9 band across the window. The top and the bottom of the picture are hidden. */
-.cinema #scene {
-  width: min(100%, 233.3333dvh);
-  height: auto;
-  aspect-ratio: 21/9;
   object-fit: cover;
   object-position: 50% 56%;
+  user-select: none;
+}
+/* Cinematic frame: a 21:9 band across the window. The top and the bottom of the picture are hidden. */
+.cinema #scene {
+  width: min(100vw, calc(100dvh * 21 / 9));
+  height: min(100dvh, calc(100vw * 9 / 21));
+}
+.cinema-animating #scene {
+  transition:
+    width var(--cinema-ease),
+    height var(--cinema-ease);
 }
 /*
  * A light shade at the top and the bottom of the window keeps the controls legible. The picture
@@ -254,6 +265,14 @@ svg {
   );
   transition: opacity 0.5s ease-out;
 }
+.cinema #screen::after {
+  inset: var(--cinema-y) var(--cinema-x);
+}
+.cinema-animating #screen::after {
+  transition:
+    opacity 0.5s ease-out,
+    inset var(--cinema-ease);
+}
 .quiet #screen::after {
   opacity: 0;
 }
@@ -261,6 +280,7 @@ svg {
   position: absolute;
   left: 0;
   right: 0;
+  transform: translateY(0);
   /* A shadow below each text and each icon replaces the dark band of the controls. */
   text-shadow:
     0 1px 2px #000a,
@@ -270,6 +290,15 @@ svg {
   padding-left: max(env(safe-area-inset-left), var(--edge));
   padding-right: max(env(safe-area-inset-right), var(--edge));
 }
+.cinema-animating .chrome {
+  transition:
+    opacity 0.5s ease-out,
+    transform var(--cinema-ease),
+    left var(--cinema-ease),
+    right var(--cinema-ease),
+    padding-top var(--cinema-ease),
+    padding-bottom var(--cinema-ease);
+}
 header {
   top: 0;
   z-index: 2;
@@ -278,6 +307,13 @@ header {
   justify-content: space-between;
   padding-block: max(14px, env(safe-area-inset-top)) 28px;
   pointer-events: none;
+}
+.cinema header {
+  left: var(--cinema-x);
+  right: var(--cinema-x);
+  transform: translateY(var(--cinema-y));
+  padding-top: max(14px, calc(env(safe-area-inset-top) - var(--cinema-y)));
+  padding-bottom: 18px;
 }
 header > * {
   pointer-events: auto;
@@ -360,6 +396,19 @@ a.pill:hover {
   padding-top: 56px;
   padding-bottom: max(clamp(16px, 3vh, 34px), env(safe-area-inset-bottom));
   pointer-events: none;
+}
+.cinema .transport {
+  left: var(--cinema-x);
+  right: var(--cinema-x);
+  transform: translateY(calc(var(--cinema-y) * -1));
+  padding-top: 32px;
+  padding-bottom: max(16px, calc(env(safe-area-inset-bottom) - var(--cinema-y)));
+}
+.cinema #library {
+  height: min(560px, calc(100dvh - 2 * var(--cinema-y) - 144px));
+}
+.cinema .pop.up {
+  max-height: calc(100dvh - 2 * var(--cinema-y) - 116px);
 }
 .transport > * {
   pointer-events: auto;
@@ -1034,6 +1083,15 @@ dialog[open] {
   text-align: center;
   line-height: 1.5;
 }
+.cinema #notice {
+  bottom: 84px;
+  transform: translate(-50%, calc(var(--cinema-y) * -1));
+}
+.cinema-animating #notice {
+  transition:
+    transform var(--cinema-ease),
+    bottom var(--cinema-ease);
+}
 #busy {
   top: 47%;
   transition: opacity 0.5s ease-out;
@@ -1071,6 +1129,12 @@ dialog[open] {
   align-content: center;
   justify-items: center;
   pointer-events: none;
+}
+.cinema #drop {
+  inset: calc(var(--cinema-y) + 14px) calc(var(--cinema-x) + 14px);
+}
+.cinema-animating #drop {
+  transition: inset var(--cinema-ease);
 }
 #drop svg {
   width: 44px;
@@ -1464,6 +1528,13 @@ progress::-moz-progress-bar {
   #player {
     --space: clamp(6px, 2.25dvh, 26px);
   }
+  #player.cinema {
+    --cinema-y: 0px;
+    --cinema-x: 0px;
+  }
+  #player .chrome {
+    transform: none;
+  }
   #player:not(.wide) {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -1503,16 +1574,19 @@ progress::-moz-progress-bar {
   #player:not(.wide) #scene {
     width: 100%;
     height: auto;
+    aspect-ratio: 16/9;
     max-height: 100%;
     object-fit: contain;
   }
   #player.cinema:not(.wide) #scene {
+    aspect-ratio: 21/9;
     object-fit: cover;
   }
   #player:not(.wide) #screen::after {
     display: none;
   }
-  #player .transport {
+  #player .transport,
+  #player.cinema .transport {
     flex-direction: column;
     gap: var(--space);
     padding-top: 0;
@@ -1524,7 +1598,8 @@ progress::-moz-progress-bar {
     position: static;
     max-width: 100%;
   }
-  #player #library {
+  #player #library,
+  #player.cinema #library {
     left: 12px;
     right: 12px;
     bottom: max(12px, env(safe-area-inset-bottom));
@@ -1627,9 +1702,11 @@ progress::-moz-progress-bar {
   #player #full {
     margin: 0 0 0 auto;
   }
-  #player #notice {
+  #player #notice,
+  #player.cinema #notice {
     bottom: auto;
     top: max(64px, calc(env(safe-area-inset-top) + 54px));
+    transform: translateX(-50%);
     width: max-content;
     max-width: calc(100vw - 32px);
   }
@@ -1721,7 +1798,8 @@ progress::-moz-progress-bar {
   .chrome {
     --edge: 19px;
   }
-  header {
+  header,
+  .cinema header {
     padding-block: 8px 20px;
   }
   .identity {
@@ -1741,7 +1819,8 @@ progress::-moz-progress-bar {
     bottom: calc(100% + 8px);
     max-height: calc(100dvh - 64px);
   }
-  .transport {
+  .transport,
+  .cinema .transport {
     padding-block: 26px max(7px, env(safe-area-inset-bottom));
   }
   .piece {
@@ -1788,7 +1867,8 @@ progress::-moz-progress-bar {
   .track {
     height: 22px;
   }
-  #notice {
+  #notice,
+  .cinema #notice {
     bottom: 68px;
     width: max-content;
   }
