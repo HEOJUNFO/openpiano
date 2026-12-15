@@ -1,0 +1,13 @@
+.git
+.work
+.venv
+.vercel
+node_modules
+dist
+dist-types
+exports
+reports
+research_notes
+*.log
+*.tsbuildinfo
+.DS_Store

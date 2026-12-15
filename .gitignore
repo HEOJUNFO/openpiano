@@ -9,4 +9,5 @@ dist-types/
 __pycache__/
 .env*
 .venv/
+.vercel
 /exports/
