@@ -1,6 +1,6 @@
 import type { Hand, Note } from '@openpiano/score'
 import type { Part } from './hands'
-import { handSpan, inTime, settled, x } from './reach'
+import { choicesWithFallback, DEFAULT_MOVE_MODEL, handSpan, inTime, settled, x } from './reach'
 
 /** A note that a hand plays later than the score, as one note of a rolled chord. */
 export interface LateNote extends Note {
@@ -9,8 +9,19 @@ export interface LateNote extends Note {
 }
 
 // A pianist rolls a chord that is wider than the hand: the bass first, then the top note.
-// The roll of a tenth takes more than 0.1 s. A much longer delay is easy to see as a fault.
-const delays = [0.12, 0.135, 0.15, 0.165, 0.18]
+// Base candidate delays are bounded below by the move model (d - handSpan <= softK * t^2)
+// and keep enough time for the bass key to hold before the top finger lands.
+const baseDelays = [0.12, 0.135, 0.15, 0.165, 0.18]
+// Maximum simultaneous 1-5 span permitted in Step 5 soft-stretch fallback (matches 3D rig tolerance).
+const softStretchSpan = handSpan + 0.45
+
+function rollDelays(span: number): number[] {
+  const excess = Math.max(0, span - handSpan)
+  const moveMin = Math.sqrt(excess / DEFAULT_MOVE_MODEL.softK) + 0.04
+  return baseDelays.filter((d) => d >= moveMin - 0.005).length
+    ? baseDelays.filter((d) => d >= moveMin - 0.005)
+    : [baseDelays[baseDelays.length - 1]]
+}
 // The two hands keep this distance, in white keys, when one of them rolls a note.
 const clear = 0.5
 // The notes of one chord start in this time, in seconds.
@@ -109,34 +120,82 @@ export function rollChords(parts: Record<Hand, Part[]>, notes: readonly Note[]):
     )
     .sort((a, b) => a.time - b.time || a.pitch - b.pitch)
 
+  const unrolled: Note[] = []
+
   for (const note of missed) {
     const others = keys.get(note.pitch) ?? []
-    for (const delay of delays) {
-      const time = note.time + delay
-      // The key must be up, and it must stay free for the time of the note.
-      const next = Math.min(...others.filter((o) => o.time > time).map((o) => o.time))
-      const duration = Math.min(Math.max(0.05, note.duration - delay), next - time - 0.03)
-      if (
-        duration < 0.04 ||
-        others.some((o) => o.time <= time && o.time + o.duration > time - 0.03)
-      )
-        continue
-      const key = x[note.pitch]
-      // The hand with the narrower chord rolls the note, if it can come and go in time.
-      const hand = (['left', 'right'] as const)
-        .map((hand) => ({ hand, span: width(reaches[hand], note.time, key) }))
-        .filter(({ span }) => span > handSpan && span <= widest)
-        .sort((a, b) => a.span - b.span)
-        .find(({ hand }) =>
-          free(reaches[hand], reaches[hand === 'left' ? 'right' : 'left'], hand, time, key),
-        )?.hand
-      if (!hand) continue
-      const late: LateNote = { ...note, time, duration, delay }
-      const part: Part = { time, notes: [late] }
-      reaches[hand].splice(insert(parts[hand], part), 0, reach(part))
-      others.push(late)
-      keys.set(note.pitch, others)
-      break
+    const key = x[note.pitch]
+    const candidates = (['left', 'right'] as const)
+      .map((hand) => ({ hand, span: width(reaches[hand], note.time, key) }))
+      .filter(({ span }) => span > handSpan && span <= widest)
+      .sort((a, b) => a.span - b.span)
+
+    let placed = false
+    for (const { hand, span } of candidates) {
+      for (const delay of rollDelays(span)) {
+        const time = note.time + delay
+        // The key must be up, and it must stay free for the time of the note.
+        const next = Math.min(...others.filter((o) => o.time > time).map((o) => o.time))
+        const duration = Math.min(Math.max(0.05, note.duration - delay), next - time - 0.03)
+        if (
+          duration < 0.04 ||
+          others.some((o) => o.time <= time && o.time + o.duration > time - 0.03)
+        )
+          continue
+        if (!free(reaches[hand], reaches[hand === 'left' ? 'right' : 'left'], hand, time, key))
+          continue
+        const late: LateNote = { ...note, time, duration, delay }
+        const part: Part = { time, notes: [late] }
+        reaches[hand].splice(insert(parts[hand], part), 0, reach(part))
+        others.push(late)
+        keys.set(note.pitch, others)
+        placed = true
+        break
+      }
+      if (placed) break
     }
+    if (!placed) unrolled.push(note)
+  }
+
+  // Fallback ladder Step 5 (Balliauw soft stretch): recover simultaneous notes that sit inside
+  // a hand's 1-5 span (up to softStretchSpan) with <= 5 notes, where only an internal finger
+  // pair slightly exceeded strict MaxPrac (e.g., 5-note dominant 9th chords).
+  for (const note of unrolled) {
+    const others = keys.get(note.pitch) ?? []
+    if (others.some((o) => Math.abs(o.time - note.time) < 0.03)) continue
+    let best: { hand: Hand; index: number; penalty: number } | undefined
+    for (const hand of ['left', 'right'] as const) {
+      const list = parts[hand]
+      for (let i = 0; i < list.length; i++) {
+        const part = list[i]
+        if (part.time > note.time + 0.03) break
+        if (part.time < note.time - 0.03) continue
+        if (part.notes.length >= 5) continue
+        if (part.notes.some((n) => n.pitch === note.pitch)) continue
+        const merged = [...part.notes, note].sort((a, b) => a.pitch - b.pitch)
+        const span = x[merged[merged.length - 1].pitch] - x[merged[0].pitch]
+        if (span > softStretchSpan) continue
+        const grips = choicesWithFallback(merged, hand)
+        if (!grips.length || grips[0].stretchPenalty > 45) continue
+        // Do not cross over the other hand's active keys when rescuing a stretched chord tone.
+        const other = reaches[hand === 'left' ? 'right' : 'left']
+        const key = x[note.pitch]
+        const crosses = other.some(
+          (r) =>
+            r.first <= note.time + 0.06 &&
+            r.last >= note.time - 0.06 &&
+            (hand === 'left' ? r.low < key + clear : r.high > key - clear),
+        )
+        if (crosses) continue
+        const penalty = grips[0].stretchPenalty + span * 0.5
+        if (!best || penalty < best.penalty) best = { hand, index: i, penalty }
+      }
+    }
+    if (!best) continue
+    const target = parts[best.hand][best.index]
+    target.notes = [...target.notes, note].sort((a, b) => a.pitch - b.pitch)
+    reaches[best.hand][best.index] = reach(target)
+    others.push(note)
+    keys.set(note.pitch, others)
   }
 }

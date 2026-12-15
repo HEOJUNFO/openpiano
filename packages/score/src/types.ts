@@ -25,6 +25,8 @@ export interface PlayedNote extends Note {
    * The time of the note includes the delay.
    */
   delay?: number
+  /** True when the fallback ladder used soft stretch beyond MaxPrac to keep the note playable. */
+  forced?: boolean
 }
 
 export interface Pedal {

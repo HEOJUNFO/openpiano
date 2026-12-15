@@ -1,6 +1,6 @@
 import type { Hand, Note } from '@openpiano/score'
 import type { Attack } from './attacks'
-import { canPlay, handSpan, inTime, settled, square, x } from './reach'
+import { canPlay, handSpan, inTime, moveEffort, settled, square, x } from './reach'
 
 interface Source {
   field: 'track' | 'channel'
@@ -79,7 +79,13 @@ function position(
   let cost = Math.max(0, high - low - 5) * 0.12
   for (const note of notes) {
     const distance = hand === 'left' ? note.pitch - 59.5 : 59.5 - note.pitch
-    cost += Math.max(0, Math.min(0.7, distance * 0.037))
+    // Gentle preference near middle C; steeper penalty far into the opposite extreme register
+    // so the left hand does not wander into octave 6-7 unless genuinely needed.
+    if (distance > 0) {
+      const mild = Math.min(0.7, distance * 0.037)
+      const extreme = Math.max(0, distance - 14) * 0.14
+      cost += mild + extreme
+    }
     if (staff && (note[staff.field] === staff.lower) !== (hand === 'left')) cost += staff.weight
   }
   const times = notes.map((note) => note.time)
@@ -166,9 +172,12 @@ function motion(last: Position | undefined, current: Position): number {
   const dt = current.time - last.time
   const move = Math.abs(current.center - last.center)
   const gap = Math.max(0, current.low - last.high, last.low - current.high)
-  const urgency = dt > 1.4 ? 0 : Math.min(2.5, 0.25 / dt)
+  // Kalman-style variance growth: tight tracking on rapid notes, freeing the hand after silence.
+  const urgency = dt > 1.5 ? 0 : Math.min(2.6, 0.25 / Math.max(0.06, dt))
+  const span = Math.max(last.high, current.high) - Math.min(last.low, current.low)
   let cost =
-    urgency * (0.055 * move + 0.08 * Math.max(0, gap - 3) + 0.095 * square(Math.max(0, move - 5)))
+    urgency * (0.055 * move + 0.08 * Math.max(0, gap - 3) + 0.095 * square(Math.max(0, move - 5))) +
+    moveEffort(span, Math.max(0, current.first - last.last))
 
   // A pianist can replace a short overlap with a small lift. Avoid cutting
   // a held bass note just to play the start of another voice.
@@ -238,9 +247,11 @@ function interference(other: Position | undefined, current: Position, hand: Hand
     const gap = hand === 'left' ? x[note.pitch] - current.high : current.low - x[note.pitch]
     const overlap = note.time + note.duration - current.time
     const time = current.time - note.time
-    const near = Math.min(1, Math.max(0, 1 - time / 0.38, overlap * 5))
-    if (gap <= 0) cost += near * (2.8 - gap * 0.8)
-    else if (gap < 2) cost += near * (2 - gap) * 0.4
+    const near = Math.min(1, Math.max(0, 1 - time / 0.55, overlap * 5))
+    // Soft crossing penalty (Hadjakos / Research Doc #8): strongly discourage gratuitous
+    // overlaps while still allowing genuine hand crossings when musically necessary.
+    if (gap <= 0) cost += near * (4.2 - gap * 1.1)
+    else if (gap < 2.2) cost += near * (2.2 - gap) * 0.55
   }
   return cost
 }

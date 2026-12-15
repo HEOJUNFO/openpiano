@@ -173,15 +173,24 @@ test('The hand does not roll a wide chord when its next note comes soon', () => 
   )
 })
 
-test('A late finger does not play a note that is in the span of the chord', () => {
-  // The five high notes are in the span of the right hand, but its fingers cannot hold them
-  // together. The left hand plays an octave that is far away.
-  const notes = score(
+test('A late finger does not roll a chord that sits inside one hand span', () => {
+  // The five high notes fit inside one octave (8.0 WK) and are rescued by Balliauw soft-stretch
+  // (fallback Step 5) rather than rolled late.
+  const five = score(
     [35, 47, 69, 71, 75, 78, 83].map((pitch): [number, number, number] => [0, pitch, 1]),
   )
-  const plan = planPerformance(notes)
-  assert.equal(plan.unplayed.length, 1)
+  const plan = planPerformance(five)
+  assert.equal(plan.unplayed.length, 0)
   assert.equal(plan.notes.filter((note) => note.delay).length, 0)
+  assert.ok(plan.notes.some((note) => note.forced))
+
+  // Six simultaneous high notes exceed five fingers and still cannot be turned into a roll.
+  const six = score(
+    [35, 47, 69, 71, 73, 75, 78, 83].map((pitch): [number, number, number] => [0, pitch, 1]),
+  )
+  const overflow = planPerformance(six)
+  assert.equal(overflow.unplayed.length, 1)
+  assert.equal(overflow.notes.filter((note) => note.delay).length, 0)
 })
 
 test('A hand does not play the two ends of a tenth 25 ms apart', () => {

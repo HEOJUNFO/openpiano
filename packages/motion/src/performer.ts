@@ -396,59 +396,233 @@ function reach(origin: Vector3, roots: Vector3[], tips: Tip[]) {
   }
 }
 
+function avoidHands(
+  leftOrigin: Vector3,
+  leftTips: Tip[],
+  leftJoints: Vector3[][],
+  rightOrigin: Vector3,
+  rightTips: Tip[],
+  rightJoints: Vector3[][],
+) {
+  // Skip when hands are far apart horizontally or in depth.
+  const wristGap = rightOrigin.x + leftOrigin.x
+  if (wristGap > 240) return
+  if (Math.abs(leftOrigin.z - rightOrigin.z) > 190) return
+  if (Math.abs(leftOrigin.y - rightOrigin.y) > 120) return
+
+  const freeL = leftTips.map((p) => (p.touch ? 0 : ease((1 - p.pin) * 4.5)))
+  const freeR = rightTips.map((p) => (p.touch ? 0 : ease((1 - p.pin) * 4.5)))
+  const anyFree = freeL.some((v) => v > 0.001) || freeR.some((v) => v > 0.001)
+  if (!anyFree) return
+
+  const offL = digits.map(() => new Vector3())
+  const offR = digits.map(() => new Vector3())
+  const a = new Vector3()
+  const b = new Vector3()
+  const delta = new Vector3()
+  const dir = new Vector3()
+  const palmL = [new Vector3(), new Vector3()]
+  const palmR = [new Vector3(), new Vector3()]
+  const normalOrder = wristGap > 20
+
+  for (let round = 0; round < 4; round++) {
+    let changed = false
+    for (let i = 0; i < 5; i++) {
+      offL[i].set(0, 0, 0)
+      offR[i].set(0, 0, 0)
+      trace(i, leftTips[i], leftJoints[i])
+      trace(i, rightTips[i], rightJoints[i])
+    }
+    // Palm / thenar anchor spheres in world coordinates (left X mirrored).
+    palmL[0].copy(leftOrigin).lerp(leftJoints[0][0], 0.55)
+    palmL[0].x = -palmL[0].x
+    palmL[1].copy(leftOrigin).lerp(leftJoints[1][0], 0.55)
+    palmL[1].x = -palmL[1].x
+    palmR[0].copy(rightOrigin).lerp(rightJoints[0][0], 0.55)
+    palmR[1].copy(rightOrigin).lerp(rightJoints[1][0], 0.55)
+
+    // 1. Finger-to-finger spheres across the two hands.
+    for (let i = 0; i < 5; i++) {
+      for (let j = 0; j < 5; j++) {
+        const total = freeL[i] + freeR[j]
+        if (total < 0.001) continue
+        let largest = 0
+        for (let s = 1; s <= 6; s++) {
+          const u = s >> 1
+          a.copy(leftJoints[i][u])
+          if (s % 2) a.lerp(leftJoints[i][u + 1], 0.5)
+          a.x = -a.x // world space
+          const ra = (i === 0 ? 12.2 : 9.4) - (s - 1) * 0.35
+          for (let r = 1; r <= 6; r++) {
+            const v = r >> 1
+            b.copy(rightJoints[j][v])
+            if (r % 2) b.lerp(rightJoints[j][v + 1], 0.5)
+            const rb = (j === 0 ? 12.2 : 9.4) - (r - 1) * 0.35
+            delta.subVectors(b, a)
+            const radius = ra + rb + 2.5
+            const dsq = delta.lengthSq()
+            if (dsq > radius * radius) continue
+            const len = Math.sqrt(dsq)
+            if (radius - len <= largest) continue
+            largest = radius - len
+            if (normalOrder) {
+              // Always separate outward away from the midline (left -> -X world, right -> +X world)
+              // even if free thumbs slightly crossed before avoidance ran.
+              dir.set(Math.max(0.75, delta.x / Math.max(len, 1)), delta.y / Math.max(len, 1) * 0.45, delta.z / Math.max(len, 1) * 0.25).normalize()
+            } else {
+              // Crossed wrists: separate vertically with gentle lateral relief.
+              const signY = leftOrigin.y >= rightOrigin.y ? -1 : 1
+              dir.set(delta.x / Math.max(len, 1) * 0.25, signY * 0.92, delta.z / Math.max(len, 1) * 0.25).normalize()
+            }
+          }
+        }
+        if (largest < 0.05) continue
+        const strength = Math.min(10, largest * 0.85) / Math.max(0.6, total)
+        // Convert world push (-dir for left, +dir for right) into each hand's local frame.
+        if (freeL[i] > 0.001) {
+          const w = strength * freeL[i]
+          offL[i].x += dir.x * w
+          offL[i].y += Math.max(-dir.y * w, normalOrder ? 0.18 * w : -dir.y * w)
+          offL[i].z += (i === 0 ? Math.max(-dir.z * w, 0.22 * w) : -dir.z * w)
+        }
+        if (freeR[j] > 0.001) {
+          const w = strength * freeR[j]
+          offR[j].x += dir.x * w
+          offR[j].y += Math.max(dir.y * w, normalOrder ? 0.18 * w : dir.y * w)
+          offR[j].z += (j === 0 ? Math.max(dir.z * w, 0.22 * w) : dir.z * w)
+        }
+        changed = true
+      }
+    }
+
+    // 2. Free fingers against the other hand's medial palm / thenar eminence.
+    for (let i = 0; i < 5; i++) {
+      if (freeL[i] > 0.001) {
+        for (let s = 2; s <= 6; s++) {
+          const u = s >> 1
+          a.copy(leftJoints[i][u])
+          if (s % 2) a.lerp(leftJoints[i][u + 1], 0.5)
+          a.x = -a.x
+          for (const palm of palmR) {
+            delta.subVectors(a, palm)
+            const radius = (i === 0 ? 11.5 : 9.0) + 21.0
+            const dsq = delta.lengthSq()
+            if (dsq >= radius * radius) continue
+            const len = Math.sqrt(dsq)
+            const pen = Math.min(10, (radius - len) * 0.8) * freeL[i]
+            dir.set(normalOrder ? -0.75 : delta.x / Math.max(len, 1) * 0.3, Math.max(0.55, delta.y / Math.max(len, 1)), Math.max(0.15, delta.z / Math.max(len, 1))).normalize()
+            offL[i].x += -dir.x * pen
+            offL[i].y += dir.y * pen
+            offL[i].z += dir.z * pen
+            changed = true
+          }
+        }
+      }
+      if (freeR[i] > 0.001) {
+        for (let s = 2; s <= 6; s++) {
+          const u = s >> 1
+          b.copy(rightJoints[i][u])
+          if (s % 2) b.lerp(rightJoints[i][u + 1], 0.5)
+          for (const palm of palmL) {
+            delta.subVectors(b, palm)
+            const radius = (i === 0 ? 11.5 : 9.0) + 21.0
+            const dsq = delta.lengthSq()
+            if (dsq >= radius * radius) continue
+            const len = Math.sqrt(dsq)
+            const pen = Math.min(10, (radius - len) * 0.8) * freeR[i]
+            dir.set(normalOrder ? 0.75 : delta.x / Math.max(len, 1) * 0.3, Math.max(0.55, delta.y / Math.max(len, 1)), Math.max(0.15, delta.z / Math.max(len, 1))).normalize()
+            offR[i].x += dir.x * pen
+            offR[i].y += dir.y * pen
+            offR[i].z += dir.z * pen
+            changed = true
+          }
+        }
+      }
+    }
+
+    if (!changed) return
+    for (let i = 0; i < 5; i++) {
+      for (const [tip, o] of [
+        [leftTips[i], offL[i]],
+        [rightTips[i], offR[i]],
+      ] as const) {
+        if (o.lengthSq() < 0.0001) continue
+        const p = tip.pos
+        const ground = mix(digits[i].radius + 1, 21.8, ease((-p.z - 41) / 17))
+        if (o.y < 0) o.y = Math.max(o.y, Math.min(0, ground - p.y))
+        if (o.z < 0 && p.y < ground + 2) o.z *= ease((p.z + 57) / 16)
+        p.add(o)
+      }
+    }
+  }
+}
+
 interface Targets {
   origin: Vector3
   pads: Vector3[]
 }
 
-function intent(t: number, part: Part, wrist: Guide): Targets {
-  const q = rotation(wrist)
-  const side = part.side
-  const origin = wrist.position.clone()
-  const tips = digits.map((_, i) => goal(t, part, i, wrist, q))
-  const roots = digits.map((d) => d.joints[0].clone().applyQuaternion(q))
-  const joints = digits.map((d) => d.joints.map(() => new Vector3()))
-  reach(origin, roots, tips)
-  // The fingers that do not play relax forward above the next row of keys.
-  // Keep them clear of the black caps while the thumb crosses below them.
-  const shift = origin.clone().sub(wrist.position)
-  for (let i = 0; i < 5; ++i) {
-    const tip = tips[i]
-    if (tip.touch) continue
-    tip.pos.addScaledVector(shift, 1 - tip.pin)
-    const start = roots[i].clone().add(origin)
-    const lateral = [-34, -6, 0.7, 4, 10][i]
-    const freeX = start.x + lateral + wrist.yaw * fingerZ[i] * 0.35
-    tip.pos.x = mix(tip.pos.x, freeX, (1 - tip.pin) ** 1.1)
+function intentPair(
+  t: number,
+  leftPart: Part,
+  leftWrist: Guide,
+  rightPart: Part,
+  rightWrist: Guide,
+): [Targets, Targets] {
+  const build = (part: Part, wrist: Guide) => {
+    const q = rotation(wrist)
+    const side = part.side
+    const origin = wrist.position.clone()
+    const tips = digits.map((_, i) => goal(t, part, i, wrist, q))
+    const roots = digits.map((d) => d.joints[0].clone().applyQuaternion(q))
+    const joints = digits.map((d) => d.joints.map(() => new Vector3()))
+    reach(origin, roots, tips)
+    const shift = origin.clone().sub(wrist.position)
+    for (let i = 0; i < 5; ++i) {
+      const tip = tips[i]
+      if (tip.touch) continue
+      tip.pos.addScaledVector(shift, 1 - tip.pin)
+      const start = roots[i].clone().add(origin)
+      const lateral = [-34, -6, 0.7, 4, 10][i]
+      const freeX = start.x + lateral + wrist.yaw * fingerZ[i] * 0.35
+      tip.pos.x = mix(tip.pos.x, freeX, (1 - tip.pin) ** 1.1)
+    }
+    openHand(tips)
+    for (let i = 0; i < 5; ++i) {
+      const tip = tips[i]
+      if (tip.touch) continue
+      const start = roots[i].clone().add(origin)
+      const high = ease((-tip.pos.z - 43) / 17)
+      const ceiling = Math.max(23, start.y - (i === 0 ? 6 : 16))
+      tip.pos.y = Math.min(tip.pos.y, ceiling)
+      const floor = mix(digits[i].radius + 2, 22, high)
+      tip.pos.y = Math.max(tip.pos.y, mix(tip.pos.y, floor, ease((1 - tip.pin) * 5)))
+      const l = digits[i].reach * (i === 0 ? 0.925 : [0, 0.942, 0.957, 0.945, 0.933][i])
+      const x = tip.pos.x - start.x,
+        y = tip.pos.y - start.y
+      const forward = Math.sqrt(Math.max(l * l - x * x - y * y, 0.07 * l * l))
+      const relax = 1 - tip.pin
+      tip.pos.z = mix(tip.pos.z, start.z - forward, ease(relax))
+      const clearance = 23.85 + 2.25 * Math.sin(t * 2.2 + side + i * 0.93) + 0.52 * wrist.leap
+      if (tip.pos.z < -48)
+        tip.pos.y = Math.max(
+          tip.pos.y,
+          mix(tip.pos.y, clearance, ease((-tip.pos.z - 48) / 10) * ease((1 - tip.pin) * 5)),
+        )
+    }
+    openHand(tips)
+    for (let i = 0; i < 5; i++) joints[i][0].copy(origin).add(roots[i])
+    avoid(tips, joints)
+    return { origin, tips, joints }
   }
-  openHand(tips)
-  for (let i = 0; i < 5; ++i) {
-    const tip = tips[i]
-    if (tip.touch) continue
-    const start = roots[i].clone().add(origin)
-    const high = ease((-tip.pos.z - 43) / 17)
-    const ceiling = Math.max(23, start.y - (i === 0 ? 6 : 16))
-    tip.pos.y = Math.min(tip.pos.y, ceiling)
-    const floor = mix(digits[i].radius + 2, 22, high)
-    tip.pos.y = Math.max(tip.pos.y, mix(tip.pos.y, floor, ease((1 - tip.pin) * 5)))
-    const l = digits[i].reach * (i === 0 ? 0.925 : [0, 0.942, 0.957, 0.945, 0.933][i])
-    const x = tip.pos.x - start.x,
-      y = tip.pos.y - start.y
-    const forward = Math.sqrt(Math.max(l * l - x * x - y * y, 0.07 * l * l))
-    const relax = 1 - tip.pin
-    tip.pos.z = mix(tip.pos.z, start.z - forward, ease(relax))
-    const clearance = 23.85 + 2.25 * Math.sin(t * 2.2 + side + i * 0.93) + 0.52 * wrist.leap
-    if (tip.pos.z < -48)
-      tip.pos.y = Math.max(
-        tip.pos.y,
-        mix(tip.pos.y, clearance, ease((-tip.pos.z - 48) / 10) * ease((1 - tip.pin) * 5)),
-      )
-  }
-  openHand(tips)
-  for (let i = 0; i < 5; i++) joints[i][0].copy(origin).add(roots[i])
-  avoid(tips, joints)
 
-  return { origin, pads: tips.map((t) => t.pos) }
+  const l = build(leftPart, leftWrist)
+  const r = build(rightPart, rightWrist)
+  avoidHands(l.origin, l.tips, l.joints, r.origin, r.tips, r.joints)
+  return [
+    { origin: l.origin, pads: l.tips.map((p) => p.pos) },
+    { origin: r.origin, pads: r.tips.map((p) => p.pos) },
+  ]
 }
 
 // A fixed sampling grid makes a seek, a slow replay and an export agree.
@@ -502,9 +676,8 @@ export class HandPose {
   readonly rot = new Quaternion()
   readonly armRotation = new Quaternion()
 
-  solve(t: number, part: Part, wrist: Guide, path: Targets, lean: number, rest: number) {
+  prepare(t: number, part: Part, wrist: Guide, path: Targets) {
     const q = this.rot.copy(rotation(wrist))
-    const side = part.side
     const origin = this.origin.copy(path.origin)
     const tips = (this.tips = digits.map((_, i) => goal(t, part, i, wrist, q)))
     const roots = digits.map((d) => d.joints[0].clone().applyQuaternion(q))
@@ -526,6 +699,13 @@ export class HandPose {
     reach(origin, roots, tips)
     for (let i = 0; i < 5; i++) this.handJoints[i][0].copy(origin).add(roots[i])
     avoid(tips, this.handJoints)
+  }
+
+  finalize(t: number, part: Part, lean: number, rest: number) {
+    const q = this.rot
+    const side = part.side
+    const origin = this.origin
+    const tips = this.tips
     boneMatrix(this.bones[0], zero, origin, q)
     for (let i = 0; i < digits.length; i++) {
       const d = digits[i]
@@ -536,13 +716,13 @@ export class HandPose {
       const count = weight > 0 ? 3 : 1
       for (let pass = 0; pass < count; pass++) {
         trace(i, tip, points)
-        const rotation = q.clone()
+        const rot = q.clone()
         const path = new Vector3()
         for (let j = 0; j < 3; j++) {
           path.subVectors(points[j + 1], points[j]).normalize()
-          const local = d.dirs[j].clone().applyQuaternion(rotation)
-          rotation.premultiply(new Quaternion().setFromUnitVectors(local, path)).normalize()
-          boneMatrix(this.bones[1 + i * 3 + j], d.joints[j], points[j], rotation)
+          const local = d.dirs[j].clone().applyQuaternion(rot)
+          rot.premultiply(new Quaternion().setFromUnitVectors(local, path)).normalize()
+          boneMatrix(this.bones[1 + i * 3 + j], d.joints[j], points[j], rot)
         }
         if (pass < count - 1) {
           const height = support(i, this.bones[i * 3 + 3], tip.event!, t)
@@ -572,6 +752,11 @@ export class HandPose {
     const z = this.elbow.clone().sub(origin).normalize()
     this.armRotation.setFromUnitVectors(armAxis, z)
     boneMatrix(this.bones[16], zero, origin, this.armRotation)
+  }
+
+  solve(t: number, part: Part, wrist: Guide, path: Targets, lean: number, rest: number) {
+    this.prepare(t, part, wrist, path)
+    this.finalize(t, part, lean, rest)
   }
 }
 
@@ -661,7 +846,7 @@ export class Performer {
     this.paths = this.parts.map((p) => new Path(p))
     this.gesture = new Gesture((t) => {
       const { l, r } = this.guides(t)
-      return [intent(t, this.parts[0], l), intent(t, this.parts[1], r)]
+      return intentPair(t, this.parts[0], l, this.parts[1], r)
     })
   }
   private guides(t: number) {
@@ -671,14 +856,38 @@ export class Performer {
     const toLap = [a.rest(t), b.rest(t)]
     withdraw(l, toLap[0])
     withdraw(r, toLap[1])
+
+    // Keep both hands clear whenever both are above the lap (including during approach/withdrawal).
+    const onKeys =
+      (1 - ease((toLap[0] - 0.45) / 0.35)) * (1 - ease((toLap[1] - 0.45) / 0.35))
+    const zNear = 1 - ease((Math.abs(l.position.z - r.position.z) - 85) / 95)
     const distance = l.position.x + r.position.x
-    if (distance < 101) {
-      const split = limit((101 - distance) * 0.5, 0, 65) * (1 - Math.max(...toLap))
-      l.position.x += split
-      r.position.x += split
-      l.yaw -= split * 0.0022
-      r.yaw -= split * 0.0022
-      l.position.y += split * 0.21
+    if (onKeys > 0.001 && zNear > 0.001 && distance < 138) {
+      const lEng = (1 - l.idle) * (1 - toLap[0])
+      const rEng = (1 - r.idle) * (1 - toLap[1])
+      // Weight lateral yielding toward whichever hand is less engaged on the keys.
+      const lShare = 0.5 + 0.32 * Math.tanh((rEng - lEng) * 2.5)
+      const rShare = 1 - lShare
+      const push = limit((138 - distance) * onKeys * zNear, 0, 72)
+      l.position.x += push * lShare
+      r.position.x += push * rShare
+      l.yaw -= push * lShare * 0.0024
+      r.yaw -= push * rShare * 0.0024
+
+      // When hands still overlap or cross closely, arch the less-engaged hand smoothly over
+      // the active hand's actual height (with a slight pull-back if unengaged) so thumbs and palms never clip.
+      const crossDepth = ease((118 - distance) / 68) * onKeys * zNear
+      if (crossDepth > 0.001) {
+        const bias = rEng - lEng + 0.18 + limit((l.position.y - r.position.y) * 0.012, -0.12, 0.12)
+        const lOver = 0.5 + 0.5 * Math.tanh(bias * 4.5)
+        const rOver = 1 - lOver
+        const needL = Math.max(0, r.position.y + 44 - l.position.y) * crossDepth
+        const needR = Math.max(0, l.position.y + 44 - r.position.y) * crossDepth
+        l.position.y += needL * lOver
+        r.position.y += needR * rOver
+        l.position.z += crossDepth * 26 * lOver * (1 - lEng)
+        r.position.z += crossDepth * 26 * rOver * (1 - rEng)
+      }
     }
     return { l, r, toLap }
   }
@@ -703,8 +912,18 @@ export class Performer {
       weight += w
     }
     this.lean = body / weight + 5 * Math.sin(t * 1.43)
-    this.left.solve(t, a, l, path[0], this.lean, toLap[0])
-    this.right.solve(t, b, r, path[1], this.lean, toLap[1])
+    this.left.prepare(t, a, l, path[0])
+    this.right.prepare(t, b, r, path[1])
+    avoidHands(
+      this.left.origin,
+      this.left.tips,
+      this.left.handJoints,
+      this.right.origin,
+      this.right.tips,
+      this.right.handJoints,
+    )
+    this.left.finalize(t, a, this.lean, toLap[0])
+    this.right.finalize(t, b, this.lean, toLap[1])
   }
   snapshot(): PoseSnapshot {
     return {

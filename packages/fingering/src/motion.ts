@@ -1,46 +1,86 @@
 import type { Pose, Touch } from './pose'
 import { compatible, spanEffort } from './pose'
-import { square } from './reach'
+import { canStep, DEFAULT_MOVE_MODEL, square } from './reach'
 
-// A rest makes a change of position less costly. A player has to prepare a
-// jump earlier if the preceding note was long or if the next attack is fast.
+// A rest makes a change of position less costly (Nakamura error analysis: phrase-break discount).
 function connection(a: Touch, b: Touch): number {
   return Math.max(0.04, Math.min(1, (0.42 - (b.note.time - a.end)) * 3.4))
 }
 
 function repetition(a: Touch, b: Touch): number {
-  const fast = Math.max(0, Math.min(1, (0.17 - (b.note.time - a.note.time)) / 0.06))
-  if (a.finger === b.finger) return 1.4 * fast
+  const dt = b.note.time - a.note.time
+  const { sameFingerMinSec, sameFingerFloorSec } = DEFAULT_MOVE_MODEL
+  // Furuya 2015: single-finger repetition ceiling ~7-8 Hz (140 ms comfortable, 125 ms floor).
+  const fast = Math.max(0, Math.min(1, (0.17 - dt) / 0.06))
+  if (a.finger === b.finger) {
+    let cost = 1.4 * fast
+    if (dt < sameFingerMinSec) cost += 2.2 * ((sameFingerMinSec - dt) / sameFingerMinSec)
+    if (dt < sameFingerFloorSec) cost += 4.0
+    // Chopin / Labuschagne: accented slow repeats may reuse one strong finger cleanly.
+    if (dt >= sameFingerMinSec && b.note.velocity > 0.72 && a.finger <= 3) cost -= 0.12
+    return Math.max(0, cost)
+  }
   const diff = Math.abs(a.finger - b.finger)
   return 0.72 * (1 - fast) + 0.17 * (diff - 1)
 }
 
 function melody(a: Touch, b: Touch): number {
   if (a.at === b.at) return repetition(a, b)
-  const distance = Math.abs(a.at - b.at)
+  const dt = Math.max(0.001, b.note.time - a.note.time)
+  const delta = b.at - a.at
+  const distance = Math.abs(delta)
   const fingers = Math.abs(a.finger - b.finger)
   const linked = connection(a, b)
-  const lift = 2.8 * linked + (distance < 3 ? 0.5 : 0.1)
-  if (a.finger === b.finger) return lift
+  // Scale position-change and thumb-pass cost slightly upward above 8 notes/sec (Parncutt et al.).
+  const speedScale = dt < 0.125 ? 1 + Math.min(0.65, (0.125 - dt) * 6) : 1
+  const lift = (2.8 * linked + (distance < 3 ? 0.5 : 0.1)) * speedScale
+
+  // Parncutt Rule 8 (3->4 asymmetry) and Rule 9 (3-white next to 4-black).
+  let agilityCost = 0
+  if (a.finger === 3 && b.finger === 4) agilityCost += 0.14 * linked
+  if (
+    ((a.finger === 3 && !a.dark && b.finger === 4 && b.dark) ||
+      (a.finger === 4 && a.dark && b.finger === 3 && !b.dark)) &&
+    distance < 2.2
+  ) {
+    agilityCost += 0.22 * linked
+  }
+
+  // Same finger hopping to a different pitch: enforce Furuya 140 ms / 125 ms biomechanical floor.
+  if (a.finger === b.finger) {
+    let hopPenalty = 0
+    if (dt < DEFAULT_MOVE_MODEL.sameFingerMinSec) {
+      hopPenalty += 3.5 * ((DEFAULT_MOVE_MODEL.sameFingerMinSec - dt) / DEFAULT_MOVE_MODEL.sameFingerMinSec)
+    }
+    if (dt < DEFAULT_MOVE_MODEL.sameFingerFloorSec) hopPenalty += 6.0
+    return lift + hopPenalty
+  }
+
   if (compatible(a, b)) {
     const compressed = Math.max(0, fingers - Math.ceil(distance))
     const effort = 0.57 * spanEffort(a, b) + 0.45 * compressed
-    return Math.min(lift, effort + 0.08 * Math.abs(fingers - distance))
+    return Math.min(lift, effort + 0.08 * Math.abs(fingers - distance)) + agilityCost
   }
-  // In a run, the wrist carries the thumb under 2, 3 or 4. Avoid placing
-  // the thumb on a raised key at the point of that passage.
-  if ((b.finger - a.finger) * (b.at - a.at) < 0 && (a.finger === 1 || b.finger === 1)) {
+
+  // Signed thumb pass (Parncutt Rule 12 + Balliauw signed sequential minima).
+  if ((b.finger - a.finger) * delta < 0 && (a.finger === 1 || b.finger === 1)) {
     const thumb = a.finger === 1 ? a : b
     const pivot = a.finger === 1 ? b : a
     const fee = [0, 0, 0.3, 0, 0.17, 1.8][pivot.finger]
     const reach = 0.64 * square(Math.max(0, distance - 1))
-    const cost = 0.61 + fee + reach + (pivot.dark ? -0.18 : 0)
-    // A thumb trapped between raised keys cannot swing freely below the hand.
+    // Parncutt Rule 12: black non-thumb -> white thumb easiest; same level +0.25; white -> black thumb +3.1.
+    const sameLevel = thumb.dark === pivot.dark ? 0.25 : 0
+    const colorCost = (pivot.dark && !thumb.dark ? -0.18 : 0) + sameLevel
+    const cost = (0.61 + fee + reach + colorCost) * speedScale
     const pivotCost = pivot.finger === 5 ? 4.5 : pivot.finger === 4 ? 1.08 : 0
     const jump = Math.min(1.8, square(Math.max(0, distance - 1.5)) * 0.35)
-    return Math.min(lift, cost) + ((thumb.dark ? 3.1 : 0) + pivotCost + jump) * linked
+    // Extra penalty if the pass exceeds Balliauw's signed sequential thumb-pass limit.
+    const outsidePass = canStep(a.finger, b.finger, delta) ? 0 : 2.5 * linked
+    return Math.min(lift, cost) + ((thumb.dark ? 3.1 : 0) + pivotCost + jump) * linked + outsidePass
   }
-  return lift + ((b.finger - a.finger) * (b.at - a.at) < 0 ? 2 * linked : 0)
+
+  // Non-thumb crossing (e.g., 3 over 4) is strongly discouraged by modern scale pedagogy.
+  return lift + agilityCost + ((b.finger - a.finger) * delta < 0 ? 2.4 * linked : 0)
 }
 
 function nearest(key: Touch, keys: Touch[]): Touch {
@@ -57,7 +97,6 @@ function chordMotion(a: Pose, b: Pose): number {
   if (b.keys.length === 1) {
     const target = b.keys[0]
     const from = nearest(target, a.keys)
-    // The nearest note can hide a thumb that must move off a black key.
     // Leave the thumb free for the next white key when the notes connect.
     const thumb =
       target.finger === 1 && !target.dark && a.keys.find((key) => key.finger === 1 && key.dark)
@@ -67,6 +106,7 @@ function chordMotion(a: Pose, b: Pose): number {
         : 0
     return melody(from, target) + travel
   }
+  // Balliauw Rule 15: prefer keeping the same fingers on an exact repeated chord.
   let score = 0
   for (const key of b.keys) {
     const before = nearest(key, a.keys)
@@ -80,28 +120,44 @@ function chordMotion(a: Pose, b: Pose): number {
 }
 
 function sequence(a: Touch, b: Touch, c: Touch): number {
+  let penalty = 0
+  // Parncutt Rule 7 (Three-Four-Five): mild agility cost when 3, 4, and 5 occur consecutively.
+  const triple = (1 << a.finger) | (1 << b.finger) | (1 << c.finger)
+  if (triple === ((1 << 3) | (1 << 4) | (1 << 5))) penalty += 0.16
+
+  // Parncutt Rule 10 & 11 context: thumb or 5th on black flanked by white notes.
+  if (b.dark && (b.finger === 1 || b.finger === 5)) {
+    const whiteFlanks = (!a.dark ? 1 : 0) + (!c.dark ? 1 : 0)
+    if (whiteFlanks > 0) penalty += (b.finger === 1 ? 0.35 : 0.22) * whiteFlanks
+  }
+
   if (a.at === c.at) {
     if (a.at !== b.at) {
       // Keep one position at a turn if the hand can span the interval.
       const turn = a.finger === c.finger ? 0 : 1.24
-      if (Math.abs(a.at - b.at) > 7.2) return turn
-      return turn + (!compatible(a, b) || !compatible(b, c) ? 4 : 0)
+      if (Math.abs(a.at - b.at) > 7.2) return penalty + turn
+      return penalty + turn + (!compatible(a, b) || !compatible(b, c) ? 4 : 0)
     }
-    if (c.note.time - a.note.time > 0.32) return 0
+    if (c.note.time - a.note.time > 0.32) return penalty
     // Use a cycle of three strong fingers for rapid repeated notes.
     if (
       (a.finger === 3 && b.finger === 2 && c.finger === 1) ||
       (a.finger === 2 && b.finger === 1 && c.finger === 3) ||
       (a.finger === 1 && b.finger === 3 && c.finger === 2)
-    )
-      return -0.42
-    return 0
+    ) {
+      return penalty - 0.42
+    }
+    return penalty
   }
-  if (b.finger === 1 && (b.at - a.at) * (c.at - b.at) > 0) return 0
-  if (a.at === b.at || b.at === c.at) return 0
-  if (compatible(a, c)) return 0.11 * Math.min(4, spanEffort(a, c))
-  if (a.finger === 1 || c.finger === 1) return 0.28
-  return 0.69
+  // Balliauw Rule 12: penalize reusing the same finger on notes 1 & 3 across an intermediate note.
+  if (a.finger === c.finger && a.at !== c.at && (b.at - a.at) * (c.at - b.at) > 0) {
+    penalty += 0.45
+  }
+  if (b.finger === 1 && (b.at - a.at) * (c.at - b.at) > 0) return penalty
+  if (a.at === b.at || b.at === c.at) return penalty
+  if (compatible(a, c)) return penalty + 0.11 * Math.min(4, spanEffort(a, c))
+  if (a.finger === 1 || c.finger === 1) return penalty + 0.28
+  return penalty + 0.69
 }
 
 export function motion(old: Pose | undefined, from: Pose, to: Pose): number {
@@ -112,8 +168,13 @@ export function motion(old: Pose | undefined, from: Pose, to: Pose): number {
   if (single && old?.keys.length === 1 && to.time - old.time < 1.25) {
     score += sequence(old.keys[0], from.keys[0], to.keys[0])
   }
+  // Goebl & Palmer 2013: mild cost below 85 ms inter-onset floor for rapid non-simultaneous steps.
+  if (dt > 0 && dt < DEFAULT_MOVE_MODEL.nextFingerMinSec) {
+    const over = (DEFAULT_MOVE_MODEL.nextFingerMinSec - dt) / DEFAULT_MOVE_MODEL.nextFingerMinSec
+    score += 0.45 * over
+  }
   const travel = Math.abs(to.center - from.center)
-  const urgency = Math.max(0.18, Math.min(2.6, 0.21 / dt))
+  const urgency = Math.max(0.18, Math.min(2.6, 0.21 / Math.max(0.02, dt)))
   score += urgency * (0.065 * travel + 0.038 * square(Math.max(0, travel - 1.3)))
   return score * Math.min(1, 1.5 - dt)
 }

@@ -53,3 +53,19 @@ test('A wide leap reserves time for the wrist to move before the next attack', (
   assert.ok(transfer(60, 55, 1, 0.4, 5) > 0.22)
   assert.equal(transfer(60, 67, 1, 0.4, 5), 0)
 })
+
+test('Sustain pedal lets a hand release slightly earlier for a wide shift without cutting sound', () => {
+  const mk = () =>
+    line([60, 67], 0.4, 0.5).map((note, i) => ({
+      ...note,
+      hand: 'right' as const,
+      finger: (i ? 3 : 3) as Finger,
+      release: note.time + note.duration,
+    }))
+  const dry = mk()
+  const wet = mk()
+  prepareReleases(dry)
+  prepareReleases(wet, [{ time: 0, duration: 1, channel: 0 }])
+  assert.ok(wet[0].release < dry[0].release, 'pedaled shift releases slightly earlier')
+  assert.equal(wet[0].duration, dry[0].duration, 'written audio duration is untouched')
+})

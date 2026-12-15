@@ -14,7 +14,7 @@ export type WorkerResponse =
 self.onmessage = (event: MessageEvent<WorkerRequest>) => {
   try {
     const score = parseMidi(event.data.bytes, event.data.name)
-    const performance = planPerformance(score.notes)
+    const performance = planPerformance(score.notes, score.pedals)
     if (!performance.notes.length) throw new Error('No piano notes fit on the keyboard.')
     const response: WorkerResponse = {
       score,

@@ -55,7 +55,7 @@ function advance(paths: Path[], pose: Pose): Path[] {
   for (const option of options) {
     if (best.some((prior) => sameContext(prior, option))) continue
     best.push(option)
-    if (best.length === 4) break
+    if (best.length === 8) break
   }
   return best
 }
@@ -77,7 +77,13 @@ export function assign(hand: Hand, parts: Part[], other: Part[]): PlayedNote[] {
   let path: Path | undefined = paths.sort((a, b) => a.cost - b.cost)[0]
   while (path) {
     for (const key of path.pose.keys) {
-      result.push({ ...key.note, finger: key.finger, hand, release: key.end })
+      result.push({
+        ...key.note,
+        finger: key.finger,
+        hand,
+        release: key.end,
+        ...(path.pose.forced ? { forced: true } : {}),
+      })
     }
     path = path.previous
   }
