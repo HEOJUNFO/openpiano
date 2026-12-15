@@ -144,9 +144,33 @@ createIcons({
   },
 })
 
+let manualOverride = false
 const tools = agentTools(player.toAgentPort())
-const bridge = connectMcpBridge(tools)
-shareTools(tools, bridge)
+const bridge = connectMcpBridge(tools, {
+  onStateChange(state) {
+    if (state === 'connected') {
+      chrome.setAgentConnected(true)
+      if (!manualOverride) chrome.setAgentMode(true)
+    } else if (state === 'disconnected' || state === 'disabled') {
+      manualOverride = false
+      chrome.setAgentConnected(false)
+      chrome.setAgentMode(false)
+    }
+  },
+})
+shareTools(tools, bridge, {
+  onToolCall() {
+    if (!manualOverride) chrome.setAgentMode(true)
+  },
+})
+button('exitAgent').onclick = () => {
+  manualOverride = true
+  chrome.setAgentMode(false)
+}
+button('enterAgent').onclick = () => {
+  manualOverride = false
+  chrome.setAgentMode(true)
+}
 
 // Show the initial piece name before controls fade in so layout never shifts on load.
 const first = firstPiece()

@@ -14,6 +14,8 @@ export interface BridgeHandle {
 export interface BridgeOptions {
   /** Override the WebSocket URL (e.g. "ws://127.0.0.1:4177/ws"). */
   url?: string
+  /** Called whenever the bridge connection state changes. */
+  onStateChange?: (state: BridgeState) => void
   /** Optional custom WebSocket constructor for testing. */
   WebSocketImpl?: typeof WebSocket
 }
@@ -88,6 +90,12 @@ export function connectMcpBridge(tools: AgentTool[], options: BridgeOptions = {}
   let retryTimer: ReturnType<typeof setTimeout> | undefined
   let retryDelay = 1500
   let closed = false
+
+  const setState = (next: BridgeState) => {
+    if (state === next) return
+    state = next
+    options.onStateChange?.(next)
+  }
 
   const clearTimer = () => {
     if (retryTimer != null) {
@@ -169,19 +177,19 @@ export function connectMcpBridge(tools: AgentTool[], options: BridgeOptions = {}
       }
       socket = undefined
     }
-    state = 'connecting'
+    setState('connecting')
     let ws: WebSocket
     try {
       ws = new WS(targetUrl)
     } catch {
-      state = 'disconnected'
+      setState('disconnected')
       scheduleReconnect()
       return
     }
     socket = ws
     ws.addEventListener('open', () => {
       if (socket !== ws) return
-      state = 'connected'
+      setState('connected')
       retryDelay = 1500
       send({
         type: 'hello',
@@ -197,7 +205,7 @@ export function connectMcpBridge(tools: AgentTool[], options: BridgeOptions = {}
       if (socket !== ws) return
       socket = undefined
       if (!closed) {
-        state = 'disconnected'
+        setState('disconnected')
         scheduleReconnect()
       }
     })
@@ -250,7 +258,7 @@ export function connectMcpBridge(tools: AgentTool[], options: BridgeOptions = {}
           // Ignore close errors.
         }
       }
-      state = 'disabled'
+      setState('disabled')
     },
   }
 }

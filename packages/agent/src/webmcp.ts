@@ -20,6 +20,11 @@ declare global {
   }
 }
 
+export interface ShareToolsOptions {
+  /** Called whenever an agent invokes a tool through WebMCP or `window.openPiano`. */
+  onToolCall?: (name: string) => void
+}
+
 /**
  * Give the tools to the agents of the browser through WebMCP.
  *
@@ -29,8 +34,13 @@ declare global {
  *
  * The result is a function that removes the tools.
  */
-export function shareTools(tools: AgentTool[], bridge?: BridgeHandle): () => void {
+export function shareTools(
+  tools: AgentTool[],
+  bridge?: BridgeHandle,
+  options?: ShareToolsOptions,
+): () => void {
   const run = async (tool: AgentTool, input: unknown): Promise<ToolResult> => {
+    options?.onToolCall?.(tool.name)
     try {
       return await tool.run(input && typeof input === 'object' ? { ...input } : {})
     } catch (error) {

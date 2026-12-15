@@ -322,6 +322,7 @@ export class PlayerController {
     if (this.isPlaying) {
       this.stop()
       this.chrome.setStatus()
+      this.chrome.setAudioHeld(true)
       this.chrome.notify('An agent sent this music. Select Play to hear it.', 12000)
     }
     return false

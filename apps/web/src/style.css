@@ -1549,6 +1549,122 @@ progress::-moz-progress-bar {
     width: max-content;
   }
 }
+/*
+ * Agent mode: when connected to an MCP bridge or controlled via WebMCP, hide manual
+ * file/library/timeline/speed controls so the piano stage stays uncluttered while keeping
+ * viewing and listening controls (camera, hands, volume, 21:9 frame, fullscreen) active.
+ */
+.agent-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: opacity 0.5s ease-out;
+}
+.agent-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 13px 0 11px;
+  border: 1px solid #e5c3934d;
+  border-radius: 999px;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  font-size: 12.5px;
+  font-weight: 450;
+  letter-spacing: 0.02em;
+  color: var(--paper);
+  white-space: nowrap;
+  transition: opacity 0.5s ease-out, border-color 0.25s;
+}
+.playing .agent-badge {
+  border-color: #e5c39380;
+}
+.agent-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--amber);
+  box-shadow: 0 0 8px #e5c39399;
+  flex: none;
+  animation: agent-pulse 2.6s ease-in-out infinite;
+}
+.playing .agent-dot {
+  animation: none;
+  box-shadow: 0 0 10px #e5c393e6;
+}
+@keyframes agent-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+.agent-toggle,
+.agent-reenter {
+  border-color: var(--line);
+  color: var(--text);
+}
+.agent .files,
+.agent #previous,
+.agent #next,
+.agent:not(.audio-held) .playback,
+.agent .timeline,
+.agent .speed-select,
+.agent #library,
+.agent #score svg {
+  display: none !important;
+}
+.agent .tools {
+  margin-left: auto;
+}
+.agent .chooser {
+  max-width: min(46cqw, 520px);
+}
+@media (orientation: portrait) and (min-height: 541px) {
+  .agent .tools {
+    margin-left: 0;
+  }
+}
+.agent #score {
+  opacity: 1;
+  cursor: default;
+  pointer-events: none;
+}
+.agent.audio-held #play {
+  animation: agent-play-pulse 2s ease-in-out infinite;
+}
+@keyframes agent-play-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 #e5c39340;
+  }
+  50% {
+    box-shadow: 0 0 0 8px #e5c39300;
+  }
+}
+.quiet .agent-toggle {
+  opacity: 0;
+}
+.quiet .agent-badge {
+  opacity: 0.72;
+}
+@media (max-width: 600px) {
+  .pill.agent-toggle,
+  .pill.agent-reenter {
+    width: auto;
+    padding-inline: 11px;
+  }
+  .pill.agent-toggle span,
+  .pill.agent-reenter span {
+    display: inline;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   * {
     animation: none !important;

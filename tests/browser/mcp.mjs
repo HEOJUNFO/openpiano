@@ -87,6 +87,27 @@ export async function checkMcp(browser) {
     await page.waitForFunction(() => !document.querySelector('#play').disabled)
     await waitForHealth(baseUrl, (h) => h.connectedTabs >= 1)
 
+    // Connecting to the MCP bridge automatically switches the page into Agent mode.
+    await page.waitForSelector('#player.agent')
+    assert.ok(await page.isVisible('#agentBar'))
+    assert.equal(await page.textContent('#agentLabel'), 'Agent connected')
+    for (const id of ['#open', '#export', '#about', '#previous', '#next', '#seek', '#speed', '#play']) {
+      assert.ok(await page.isHidden(id), `Expected ${id} to be hidden in Agent mode`)
+    }
+    assert.equal(await page.isDisabled('#score'), true)
+    assert.equal(await page.isDisabled('#seek'), true)
+    for (const id of ['#camera', '#hands', '#mute', '#full']) {
+      assert.ok(await page.isVisible(id), `Expected ${id} to stay visible in Agent mode`)
+    }
+
+    // The human can temporarily toggle back to Manual mode and return to Agent mode.
+    await page.click('#exitAgent')
+    assert.ok(await page.isVisible('#open'))
+    assert.ok(await page.isVisible('#enterAgent'))
+    await page.click('#enterAgent')
+    await page.waitForSelector('#player.agent')
+    assert.ok(await page.isHidden('#open'))
+
     // Initialize an MCP Streamable HTTP session.
     const init = await mcpPost(`${baseUrl}/mcp`, {
       jsonrpc: '2.0',

@@ -93,12 +93,18 @@ export async function checkAgent(browser, url) {
     assert.equal(await page.title(), 'An Agent - Two Bars · OpenPiano')
     assert.equal(first.playing, false)
     assert.match(first.sound, /Ask the user to select the Play button/)
+    assert.ok(await page.evaluate(() => document.querySelector('#player').classList.contains('agent')))
+    assert.ok(await page.isVisible('#agentBar'))
+    assert.ok(await page.isHidden('#open'))
+    assert.ok(await page.isVisible('#play'))
     assert.equal(await page.getAttribute('#play', 'aria-label'), 'Play')
     assert.match(await page.textContent('#notice'), /An agent sent this music/)
     assert.ok(await page.isHidden('#busy'))
     // The person selects Play. After that gesture, the agent can start the sound.
     await page.click('#play')
-    await page.waitForSelector('#play[aria-label="Pause"]')
+    await page.waitForSelector('#player.playing')
+    assert.ok(await page.isHidden('#play'))
+    assert.equal(await page.textContent('#agentLabel'), 'Agent playing')
     // The state gives the position in steps of 0.1 s.
     let running = await call(page, 'get_player_state')
     for (let i = 0; i < 50 && !running.position_seconds; i++) {
@@ -184,7 +190,7 @@ export async function checkAgent(browser, url) {
     assert.equal(piece.composer, 'Claude Debussy')
     assert.equal(piece.playing, true)
     assert.equal(await page.textContent('#title'), 'Clair de lune')
-    await page.waitForSelector('#play[aria-label="Pause"]')
+    await page.waitForSelector('#player.playing')
     await call(page, 'control_playback', { action: 'pause' })
     assert.deepEqual(issues, [])
     return native ? 'WebMCP' : 'the page object'

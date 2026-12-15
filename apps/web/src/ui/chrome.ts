@@ -8,6 +8,8 @@ export interface Chrome {
   readonly motionReduced: boolean
   readonly isFullscreen: boolean
   readonly isCinemaFrame: boolean
+  readonly isAgentMode: boolean
+  readonly isAudioHeld: boolean
   show(): void
   setStatus(message?: string): void
   notify(message: string, duration?: number): void
@@ -16,6 +18,9 @@ export interface Chrome {
   setLoading(loading: boolean, hasScore: boolean): void
   setPending(pending: boolean): void
   setBooted(): void
+  setAgentConnected(connected: boolean): void
+  setAgentMode(active: boolean): void
+  setAudioHeld(held: boolean): void
   setCamera(view: View): void
   setSpeed(speed: number): void
   setVolume(level: number): void
@@ -42,8 +47,70 @@ export function createChrome(onResize: () => void): Chrome {
   const portrait = matchMedia('(orientation: portrait) and (min-height: 541px)')
 
   let playing = false
+  let loadingState = true
+  let hasScoreState = false
+  let agentConnected = false
+  let agentMode = false
+  let audioHeld = false
   let idleTimer = 0
   let noticeTimer = 0
+
+  function syncAgentLabel() {
+    el('agentLabel').textContent = playing
+      ? 'Agent playing'
+      : agentConnected
+        ? 'Agent connected'
+        : 'Agent mode'
+  }
+
+  function syncDisabledControls() {
+    const manualOff = agentMode
+    button('open').disabled = manualOff
+    button('about').disabled = manualOff
+    button('export').disabled = manualOff || loadingState || !hasScoreState
+    button('previous').disabled = manualOff
+    button('next').disabled = manualOff
+    button('score').disabled = manualOff
+    input('seek').disabled = manualOff
+    button('speed').disabled = manualOff
+    play.disabled = loadingState || !hasScoreState
+  }
+
+  function closeManualPanels() {
+    el('library').hidden = true
+    button('score').setAttribute('aria-expanded', 'false')
+    el('speeds').hidden = true
+    button('speed').setAttribute('aria-expanded', 'false')
+    el('drop').hidden = true
+    for (const id of ['details', 'movie']) {
+      const dlg = document.getElementById(id) as HTMLDialogElement | null
+      if (dlg?.open) dlg.close()
+    }
+  }
+
+  function setAgentConnected(connected: boolean) {
+    agentConnected = connected
+    button('enterAgent').hidden = agentMode || !connected
+    syncAgentLabel()
+  }
+
+  function setAgentMode(active: boolean) {
+    agentMode = active
+    player.classList.toggle('agent', active)
+    el('agentBar').hidden = !active
+    button('enterAgent').hidden = active || !agentConnected
+    if (active) closeManualPanels()
+    else setAudioHeld(false)
+    syncAgentLabel()
+    syncDisabledControls()
+    show()
+  }
+
+  function setAudioHeld(held: boolean) {
+    audioHeld = held
+    player.classList.toggle('audio-held', held)
+    if (held) show()
+  }
 
   function show() {
     player.classList.remove('quiet')
@@ -102,6 +169,12 @@ export function createChrome(onResize: () => void): Chrome {
     get isCinemaFrame() {
       return player.classList.contains('cinema')
     },
+    get isAgentMode() {
+      return agentMode
+    },
+    get isAudioHeld() {
+      return audioHeld
+    },
     show,
     setStatus(message = '') {
       el('status').textContent = message
@@ -121,13 +194,17 @@ export function createChrome(onResize: () => void): Chrome {
     },
     setPlaying(value: boolean) {
       playing = value
+      if (value) setAudioHeld(false)
       player.classList.toggle('playing', value)
+      syncAgentLabel()
       show()
       play.title = value ? 'Pause (Space)' : 'Play (Space)'
       play.setAttribute('aria-label', value ? 'Pause' : 'Play')
     },
     setLoading(loading: boolean, hasScore: boolean) {
-      play.disabled = button('export').disabled = loading || !hasScore
+      loadingState = loading
+      hasScoreState = hasScore
+      syncDisabledControls()
     },
     setPending(pending: boolean) {
       player.classList.toggle('pending', pending)
@@ -135,6 +212,9 @@ export function createChrome(onResize: () => void): Chrome {
     setBooted() {
       player.classList.remove('boot')
     },
+    setAgentConnected,
+    setAgentMode,
+    setAudioHeld,
     setCamera(view: View) {
       el('angleName').textContent = labels[view]
       button('camera').title = 'Camera: ' + labels[view] + ' (C)'

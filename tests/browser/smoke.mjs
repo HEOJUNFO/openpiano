@@ -74,7 +74,7 @@ async function check(page, origin) {
     const random = Math.random
     Math.random = () => random() / 100
   })
-  await page.goto(origin + '/')
+  await page.goto(origin + '/?mcp=off')
   await page.waitForFunction(() => !document.querySelector('#play').disabled)
   // The header and the title of the page show the name of the app.
   assert.equal((await page.textContent('.identity')).trim(), 'OpenPiano')
@@ -264,9 +264,9 @@ try {
   const origin = 'http://127.0.0.1:' + server.httpServer.address().port
   const page = await browser.newPage({ acceptDownloads: true })
   await check(page, origin)
-  await checkTallShifts(browser, origin + '/')
-  await checkFullScreen(browser, origin + '/')
-  console.log('An agent played the piano through ' + (await checkAgent(browser, origin + '/')))
+  await checkTallShifts(browser, origin + '/?mcp=off')
+  await checkFullScreen(browser, origin + '/?mcp=off')
+  console.log('An agent played the piano through ' + (await checkAgent(browser, origin + '/?mcp=off')))
   await checkMcp(browser)
   console.log('An external MCP client played the piano through the WebSocket bridge')
 } finally {

@@ -27,16 +27,20 @@ export function bindShortcuts({ player, chrome, library, selectCamera }: Shortcu
     }
     const key = e.key.toLowerCase()
     if (e.key === ' ') {
+      if (chrome.isAgentMode && !chrome.isAudioHeld) return
       e.preventDefault()
       void player.toggle()
     } else if (e.key === 'Escape') {
       library.close()
       if (!document.fullscreenElement && chrome.isFullscreen) chrome.setFullscreen(false)
     } else if (e.key === 'Home') {
+      if (chrome.isAgentMode) return
       player.seek(0)
     } else if (e.key === 'ArrowLeft') {
+      if (chrome.isAgentMode) return
       player.seek(player.piano.time - 5)
     } else if (e.key === 'ArrowRight') {
+      if (chrome.isAgentMode) return
       player.seek(player.piano.time + 5)
     } else if (key === 'm') {
       button('mute').click()
@@ -47,12 +51,15 @@ export function bindShortcuts({ player, chrome, library, selectCamera }: Shortcu
     } else if (key === 'h') {
       button('hands').click()
     } else if (key === 'l') {
+      if (chrome.isAgentMode) return
       // The search field gets focus. The letter must not enter the search box.
       e.preventDefault()
       library.toggle()
     } else if (key === 'n') {
+      if (chrome.isAgentMode) return
       player.step(1)
     } else if (key === 'p') {
+      if (chrome.isAgentMode) return
       player.step(-1)
     } else if (key === 'c') {
       const all = Object.keys(labels) as View[]
@@ -75,6 +82,7 @@ export interface FileDropDeps {
 export function bindFileDrop({ player, chrome, detailsDialog, movieDialog }: FileDropDeps) {
   const fileInput = input('file')
   const browse = () => {
+    if (chrome.isAgentMode) return
     detailsDialog.close()
     fileInput.click()
   }
@@ -83,12 +91,12 @@ export function bindFileDrop({ player, chrome, detailsDialog, movieDialog }: Fil
   fileInput.onchange = () => {
     const file = fileInput.files?.[0]
     fileInput.value = ''
-    if (file) void player.load(file)
+    if (file && !chrome.isAgentMode) void player.load(file)
   }
 
   document.addEventListener('dragover', (event) => {
     event.preventDefault()
-    if (!player.rendering && event.dataTransfer?.types.includes('Files')) {
+    if (!chrome.isAgentMode && !player.rendering && event.dataTransfer?.types.includes('Files')) {
       event.dataTransfer.dropEffect = 'copy'
       el('drop').hidden = false
     }
@@ -99,7 +107,7 @@ export function bindFileDrop({ player, chrome, detailsDialog, movieDialog }: Fil
   document.addEventListener('drop', (event) => {
     event.preventDefault()
     el('drop').hidden = true
-    if (player.rendering) return
+    if (chrome.isAgentMode || player.rendering) return
     const files = event.dataTransfer?.files
     if (!files?.length) return
     if (files.length !== 1) return chrome.notify('Drop one MIDI file at a time.')
