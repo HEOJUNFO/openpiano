@@ -102,7 +102,7 @@ OpenPiano exposes a public read-only JSON API described by `/openapi.json` and a
 - `GET /api/v1/pieces?q=chopin&limit=10` — Search all 332 classical piano works
 - `GET /api/v1/pieces/{id}` — Metadata, duration, and direct MIDI URL for one piece
 - `GET /api/v1/composers` — List all 25 composers with piece counts
-- `GET /api/v1/tools` — List all eight WebMCP and MCP tools
+- `GET /api/v1/tools` — List all 11 WebMCP and MCP tools (8 interactive + 3 remote catalog)
 - `GET /api/v1/health` — Service health and catalog counts
 - `POST /mcp` — Live Streamable HTTP MCP JSON-RPC 2.0 endpoint
 

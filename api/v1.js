@@ -6,23 +6,21 @@ import {
   searchCatalog,
   toPublicPiece,
 } from './_catalog.js'
-import { applyRateLimit } from './_rate-limit.js'
+import { applyRateLimit, setApiHeaders } from './_rate-limit.js'
 
-function setCommonHeaders(res, cache = 'public, max-age=300') {
-  res.setHeader('Content-Type', 'application/json; charset=utf-8')
-  res.setHeader('Access-Control-Allow-Origin', '*')
-  res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS')
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Accept')
-  res.setHeader('API-Version', '1.0.0')
-  res.setHeader('X-Content-Type-Options', 'nosniff')
-  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
-  res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
-  res.setHeader('Cache-Control', cache)
+const CORS_OPTS = {
+  methods: 'GET, HEAD, OPTIONS',
+  allowHeaders: 'Content-Type, Accept',
+  exposeHeaders:
+    'API-Version, RateLimit-Policy, RateLimit-Limit, RateLimit-Remaining, RateLimit-Reset, Retry-After',
 }
 
 function sendJson(req, res, status, payload, cache = 'public, max-age=300') {
   res.statusCode = status
-  setCommonHeaders(res, cache)
+  setApiHeaders(res, CORS_OPTS)
+  res.setHeader('Content-Type', 'application/json; charset=utf-8')
+  res.setHeader('API-Version', '1.0.0')
+  res.setHeader('Cache-Control', cache)
   const body = JSON.stringify(payload)
   if (req.method === 'HEAD') {
     res.end()
@@ -52,9 +50,7 @@ function sendError(req, res, status, code, message, hint) {
 export default function handler(req, res) {
   if (req.method === 'OPTIONS') {
     res.statusCode = 204
-    res.setHeader('Access-Control-Allow-Origin', '*')
-    res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS')
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Accept')
+    setApiHeaders(res, CORS_OPTS)
     res.end()
     return
   }
@@ -112,8 +108,8 @@ export default function handler(req, res) {
     const composer = url.searchParams.get('composer') ?? ''
     const limitParam = url.searchParams.get('limit')
     const offsetParam = url.searchParams.get('offset')
-    const limit = limitParam === null ? 20 : Number(limitParam)
-    const offset = offsetParam === null ? 0 : Number(offsetParam)
+    const limit = limitParam === null ? 20 : limitParam.trim() === '' ? NaN : Number(limitParam)
+    const offset = offsetParam === null ? 0 : offsetParam.trim() === '' ? NaN : Number(offsetParam)
 
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
       sendError(

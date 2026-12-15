@@ -24,7 +24,7 @@
     {
       "type": "stdio",
       "command": "npx -y openpiano",
-      "description": "Local stdio MCP server paired with https://openpiano.net/?mcp=1 or a local dev tab"
+      "description": "Local stdio MCP server paired with https://openpiano.net/?mcp=1 or a standalone Chrome app window (`npx -y openpiano app`)"
     }
   ],
   "capabilities": {

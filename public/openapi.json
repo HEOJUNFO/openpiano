@@ -126,8 +126,24 @@
               }
             }
           },
+          "400": {
+            "description": "Malformed percent-encoding in piece ID.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
           "404": {
             "description": "No piece exists for the requested catalog ID.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded (120 requests per 60-second window).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorResponse" }
@@ -175,7 +191,7 @@
       "get": {
         "operationId": "listAgentTools",
         "summary": "List WebMCP and MCP piano performance tools",
-        "description": "Returns the catalog of eight AI agent tools supported by OpenPiano across in-browser WebMCP, local MCP, and remote Streamable HTTP MCP.",
+        "description": "Returns the catalog of 11 AI agent tools supported by OpenPiano (8 interactive WebMCP/local MCP tools plus 3 remote-only catalog discovery tools).",
         "parameters": [
           {
             "name": "transport",

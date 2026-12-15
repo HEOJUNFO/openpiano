@@ -5,7 +5,7 @@
       "service-desc": [
         {
           "href": "https://openpiano.net/openapi.json",
-          "type": "application/openapi+json"
+          "type": "application/json"
         }
       ],
       "service-doc": [

@@ -32,7 +32,7 @@
     },
     {
       "name": "list_player_tools",
-      "description": "List all eight interactive WebMCP and local MCP piano performance tools."
+      "description": "List all 11 OpenPiano AI agent tools (8 interactive WebMCP/local MCP tools plus 3 remote catalog tools)."
     }
   ]
 }

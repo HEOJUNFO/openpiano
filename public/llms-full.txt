@@ -36,7 +36,7 @@ OpenPiano automatically registers all eight tools via `document.modelContext.reg
 
 ### `play_notes`
 Play individual notes as a melody (`sequence`), simultaneous `chord`, or rolled `arpeggio`.
-- `notes` (`string[]`, required): Note names (`"C4"`, `"F#3"`, `"Bb4"`) or MIDI pitches (`"21"`–`"108"`).
+- `notes` (`Array<string | integer>`, required): Note names (`"C4"`, `"F#3"`, `"Bb4"`) or MIDI pitches (`21`–`108`).
 - `style` (`"sequence" | "chord" | "arpeggio"`, default `"sequence"`).
 - `duration` (`number`): Hold duration in seconds.
 - `step` (`number`): Interval in seconds between note onsets.
@@ -84,7 +84,7 @@ Control playback transport.
 
 ### `configure_player`
 Adjust camera, playback speed, audio volume, hand visibility, or widescreen framing.
-- `camera`: `"auto"` (Film) | `"treble"` | `"bass"` | `"touch"` (Keys) | `"level"` (Action) | `"intimate"` (Overhead) | `"pov"` (First Person).
+- `camera`: `"auto"` (Film) | `"treble"` | `"bass"` | `"touch"` (Key level) | `"level"` (Action) | `"intimate"` (Overhead) | `"pov"` (First Person).
 - `speed`: `0.25` to `2.0`.
 - `volume`: `0` to `1`.
 - `muted`: `boolean`.

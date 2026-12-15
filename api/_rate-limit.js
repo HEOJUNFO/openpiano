@@ -4,11 +4,36 @@ const MAX_BUCKETS = 2048
 
 const buckets = new Map()
 
+function lastHop(value) {
+  const raw = Array.isArray(value) ? value[value.length - 1] : value
+  if (typeof raw !== 'string') return ''
+  const parts = raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+  return parts[parts.length - 1] ?? ''
+}
+
 function clientKey(req) {
-  const fwd = req.headers?.['x-forwarded-for']
-  if (typeof fwd === 'string' && fwd.trim()) return fwd.split(',')[0].trim()
-  if (Array.isArray(fwd) && fwd[0]) return String(fwd[0]).split(',')[0].trim()
+  const headers = req.headers ?? {}
+  // Prefer edge-populated single-IP headers before falling back to X-Forwarded-For rightmost hop.
+  const realIp = typeof headers['x-real-ip'] === 'string' ? headers['x-real-ip'].trim() : ''
+  if (realIp) return realIp
+  const vercelFwd = lastHop(headers['x-vercel-forwarded-for'])
+  if (vercelFwd) return vercelFwd
+  const fwd = lastHop(headers['x-forwarded-for'])
+  if (fwd) return fwd
   return req.socket?.remoteAddress || 'unknown'
+}
+
+export function setApiHeaders(res, { methods, allowHeaders, exposeHeaders }) {
+  res.setHeader('Access-Control-Allow-Origin', '*')
+  res.setHeader('Access-Control-Allow-Methods', methods)
+  res.setHeader('Access-Control-Allow-Headers', allowHeaders)
+  res.setHeader('Access-Control-Expose-Headers', exposeHeaders)
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
+  res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
 }
 
 /**

@@ -74,13 +74,6 @@
       "continue": true
     },
     {
-      "src": "^/(about|docs|contact|privacy)/?$",
-      "headers": {
-        "Vary": "Accept"
-      },
-      "continue": true
-    },
-    {
       "src": "^/$",
       "has": [
         {

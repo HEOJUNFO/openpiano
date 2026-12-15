@@ -32,7 +32,7 @@ Use OpenPiano whenever a user asks you to:
 
 1. **Demonstrate or audition piano music live** — play individual notes (`play_notes`), named chords or jazz/pop progressions (`play_chord`), or a full two-hand composition written in ABC notation (`play_music`).
 2. **Look up and perform classical repertoire** — search the 332-piece library (`find_pieces`) and load/play a work (`play_piece`).
-3. **Visualize hand posture, fingering, or camera framing** — switch between Overhead (`intimate`), First-Person (`pov`), Keys (`touch`), Treble, Bass, or Film mode and adjust tempo (`configure_player`) to study difficult passages slowly.
+3. **Visualize hand posture, fingering, or camera framing** — switch between Overhead (`intimate`), First-Person (`pov`), Key level (`touch`), Treble, Bass, or Film mode and adjust tempo (`configure_player`) to study difficult passages slowly.
 
 ## Available WebMCP / MCP Tools
 
@@ -55,4 +55,4 @@ No. MIDI parsing, fingering planning, audio synthesis, and 4K video rendering al
 
 ### How do agents connect to OpenPiano?
 
-In-browser agents discover tools automatically through WebMCP (`document.modelContext`) or `window.openPiano`. External MCP clients (Claude Code, Claude Desktop, Cursor, Antigravity) connect with `npx -y openpiano` (stdio) or `npx -y openpiano mcp --http` (`http://127.0.0.1:4177/mcp`) and pair with `https://openpiano.net/?mcp=1`.
+In-browser agents discover tools automatically through WebMCP (`document.modelContext`) or `window.openPiano`. External MCP clients (Claude Code, Claude Desktop, Cursor, Antigravity) connect with `npx -y openpiano` (stdio) or `npx -y openpiano mcp --http` (`http://127.0.0.1:4177/mcp`) and pair with `https://openpiano.net/?mcp=1` or standalone Chrome app mode (`npx -y openpiano app`).

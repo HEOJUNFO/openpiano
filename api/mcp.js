@@ -7,7 +7,7 @@ import {
   searchCatalog,
   toPublicPiece,
 } from './_catalog.js'
-import { applyRateLimit } from './_rate-limit.js'
+import { applyRateLimit, setApiHeaders } from './_rate-limit.js'
 
 const PROTOCOL_VERSION = '2025-03-26'
 const MAX_BODY_BYTES = 256_000
@@ -132,17 +132,16 @@ const PROMPTS = [
   },
 ]
 
+const MCP_CORS_OPTS = {
+  methods: 'GET, POST, OPTIONS',
+  allowHeaders: 'Content-Type, Accept, MCP-Protocol-Version, Mcp-Session-Id',
+  exposeHeaders:
+    'MCP-Protocol-Version, RateLimit-Policy, RateLimit-Limit, RateLimit-Remaining, RateLimit-Reset, Retry-After',
+}
+
 function setCors(res) {
-  res.setHeader('Access-Control-Allow-Origin', '*')
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
-  res.setHeader(
-    'Access-Control-Allow-Headers',
-    'Content-Type, Accept, MCP-Protocol-Version, Mcp-Session-Id',
-  )
+  setApiHeaders(res, MCP_CORS_OPTS)
   res.setHeader('MCP-Protocol-Version', PROTOCOL_VERSION)
-  res.setHeader('X-Content-Type-Options', 'nosniff')
-  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
-  res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
 }
 
 function sendJson(res, status, payload) {
@@ -165,142 +164,126 @@ function isPlainObject(value) {
   return !!value && typeof value === 'object' && !Array.isArray(value)
 }
 
-function readBody(req) {
-  if (req.body !== undefined) {
-    if (typeof req.body === 'string') {
-      if (Buffer.byteLength(req.body, 'utf8') > MAX_BODY_BYTES) {
-        return Promise.reject(new Error('Request payload too large.'))
-      }
-      if (!req.body.trim()) return Promise.resolve(null)
-      try {
-        return Promise.resolve(JSON.parse(req.body))
-      } catch {
-        return Promise.reject(new Error('Invalid JSON body.'))
-      }
-    }
-    if (Buffer.isBuffer(req.body)) {
-      if (req.body.length > MAX_BODY_BYTES) {
-        return Promise.reject(new Error('Request payload too large.'))
-      }
-      const text = req.body.toString('utf8').trim()
-      if (!text) return Promise.resolve(null)
-      try {
-        return Promise.resolve(JSON.parse(text))
-      } catch {
-        return Promise.reject(new Error('Invalid JSON body.'))
-      }
-    }
-    if (typeof req.body === 'object') return Promise.resolve(req.body)
+function isValidRpcId(id) {
+  return id === null || typeof id === 'string' || (typeof id === 'number' && Number.isFinite(id))
+}
+
+function parseJsonText(text) {
+  if (Buffer.byteLength(text, 'utf8') > MAX_BODY_BYTES) {
+    throw new Error('Request payload too large.')
   }
-  return new Promise((resolve, reject) => {
-    const chunks = []
-    let bytes = 0
-    let done = false
-    const fail = (err) => {
-      if (done) return
-      done = true
-      reject(err)
+  const trimmed = text.trim()
+  if (!trimmed) return null
+  try {
+    return JSON.parse(trimmed)
+  } catch {
+    throw new Error('Invalid JSON body.')
+  }
+}
+
+async function readBody(req) {
+  const declaredLen = Number(req.headers?.['content-length'])
+  if (Number.isFinite(declaredLen) && declaredLen > MAX_BODY_BYTES) {
+    throw new Error('Request payload too large.')
+  }
+  if (req.body !== undefined) {
+    if (typeof req.body === 'string') return parseJsonText(req.body)
+    if (Buffer.isBuffer(req.body)) {
+      if (req.body.length > MAX_BODY_BYTES) throw new Error('Request payload too large.')
+      return parseJsonText(req.body.toString('utf8'))
     }
-    req.on('data', (chunk) => {
-      if (done) return
-      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk), 'utf8')
-      bytes += buf.length
-      if (bytes > MAX_BODY_BYTES) {
-        req.destroy?.()
-        fail(new Error('Request payload too large.'))
-        return
+    if (typeof req.body === 'object') {
+      if (
+        req.body !== null &&
+        Buffer.byteLength(JSON.stringify(req.body), 'utf8') > MAX_BODY_BYTES
+      ) {
+        throw new Error('Request payload too large.')
       }
-      chunks.push(buf)
-    })
-    req.on('end', () => {
-      if (done) return
-      done = true
-      const text = Buffer.concat(chunks).toString('utf8').trim()
-      if (!text) return resolve(null)
-      try {
-        resolve(JSON.parse(text))
-      } catch {
-        reject(new Error('Invalid JSON body.'))
-      }
-    })
-    req.on('error', fail)
-  })
+      return req.body
+    }
+  }
+  const chunks = []
+  let bytes = 0
+  for await (const chunk of req) {
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk), 'utf8')
+    bytes += buf.length
+    if (bytes > MAX_BODY_BYTES) {
+      req.destroy?.()
+      throw new Error('Request payload too large.')
+    }
+    chunks.push(buf)
+  }
+  return parseJsonText(Buffer.concat(chunks).toString('utf8'))
+}
+
+function toolText(data, isError = false) {
+  return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }], isError }
 }
 
 function executeTool(name, rawArgs) {
   const args = isPlainObject(rawArgs) ? rawArgs : {}
   if (name === 'find_pieces') {
-    const limit = Math.max(1, Math.min(50, Number(args.limit ?? 10) || 10))
-    const result = searchCatalog({
-      q: String(args.query ?? ''),
-      composer: String(args.composer ?? ''),
-      limit,
-      offset: 0,
-    })
-    return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }], isError: false }
+    let limit = 10
+    if (args.limit !== undefined) {
+      if (
+        typeof args.limit !== 'number' ||
+        !Number.isInteger(args.limit) ||
+        args.limit < 1 ||
+        args.limit > 50
+      ) {
+        return toolText(
+          { error: 'INVALID_LIMIT', message: '`limit` must be an integer between 1 and 50.' },
+          true,
+        )
+      }
+      limit = args.limit
+    }
+    return toolText(
+      searchCatalog({
+        q: String(args.query ?? ''),
+        composer: String(args.composer ?? ''),
+        limit,
+        offset: 0,
+      }),
+    )
   }
   if (name === 'get_piece') {
     const piece = findPieceById(args.id)
     if (!piece) {
-      return {
-        content: [
-          {
-            type: 'text',
-            text: JSON.stringify({
-              error: 'PIECE_NOT_FOUND',
-              message: `No piece found for id "${args.id ?? ''}".`,
-              hint: 'Call find_pieces first to discover valid IDs from 001 to 332.',
-            }),
-          },
-        ],
-        isError: true,
-      }
+      return toolText(
+        {
+          error: 'PIECE_NOT_FOUND',
+          message: `No piece found for id "${args.id ?? ''}".`,
+          hint: 'Call find_pieces first to discover valid IDs from 001 to 332.',
+        },
+        true,
+      )
     }
-    return {
-      content: [{ type: 'text', text: JSON.stringify(toPublicPiece(piece), null, 2) }],
-      isError: false,
-    }
+    return toolText(toPublicPiece(piece))
   }
   if (name === 'list_composers') {
-    return {
-      content: [
-        {
-          type: 'text',
-          text: JSON.stringify({ total: COMPOSERS.length, composers: COMPOSERS }, null, 2),
-        },
-      ],
-      isError: false,
-    }
+    return toolText({ total: COMPOSERS.length, composers: COMPOSERS })
   }
   if (name === 'list_player_tools') {
-    return {
-      content: [
-        {
-          type: 'text',
-          text: JSON.stringify(
-            {
-              webmcpUrl: 'https://openpiano.net/',
-              localMcpBridge: 'ws://127.0.0.1:4177/ws',
-              tools: PLAYER_TOOLS,
-            },
-            null,
-            2,
-          ),
-        },
-      ],
-      isError: false,
-    }
+    return toolText({
+      webmcpUrl: 'https://openpiano.net/',
+      localMcpBridge: 'ws://127.0.0.1:4177/ws',
+      tools: PLAYER_TOOLS,
+    })
   }
   return null
 }
 
 function handleRpc(msg) {
   if (!isPlainObject(msg) || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') {
-    return rpcErr(msg?.id ?? null, -32600, 'Invalid JSON-RPC 2.0 request.')
+    return rpcErr(isValidRpcId(msg?.id) ? msg.id : null, -32600, 'Invalid JSON-RPC 2.0 request.')
   }
   const { id, method } = msg
   // Per JSON-RPC 2.0 section 4.1, any request omitting `id` is a notification and gets no response.
   if (id === undefined) return null
+  if (!isValidRpcId(id)) {
+    return rpcErr(null, -32600, 'Invalid JSON-RPC 2.0 `id`: expected string, number, or null.')
+  }
 
   if (msg.params !== undefined && !isPlainObject(msg.params)) {
     return rpcErr(id, -32602, 'Invalid params: expected a JSON object.')
@@ -374,7 +357,10 @@ function handleRpc(msg) {
     case 'prompts/list':
       return rpcOk(id, { prompts: PROMPTS })
     case 'prompts/get': {
-      const promptArgs = isPlainObject(params.arguments) ? params.arguments : {}
+      if (params.arguments !== undefined && !isPlainObject(params.arguments)) {
+        return rpcErr(id, -32602, 'Invalid `arguments`: expected a JSON object.')
+      }
+      const promptArgs = params.arguments ?? {}
       if (params.name === 'play-chord-progression') {
         const progression = promptArgs.progression || promptArgs.mood || 'Dm7, G7, Cmaj7'
         const style = promptArgs.style || 'arpeggio'
@@ -493,7 +479,7 @@ export default async function handler(req, res) {
       res.end()
       return
     }
-    sendJson(res, 200, response)
+    sendJson(res, response.error?.code === -32600 ? 400 : 200, response)
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Parse error'
     const status = message === 'Request payload too large.' ? 413 : 400
