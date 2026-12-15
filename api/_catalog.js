@@ -1,5 +1,15 @@
 import { readFileSync } from 'node:fs'
 
+export const SITE_DESCRIPTION =
+  'WebGL MIDI piano player with photo-realistic render, automated fingering, and MCP control'
+
+export function formatDuration(seconds) {
+  const total = Math.max(0, Math.round(Number(seconds) || 0))
+  const mins = Math.floor(total / 60)
+  const secs = total % 60
+  return `${mins}:${String(secs).padStart(2, '0')}`
+}
+
 const raw = JSON.parse(
   readFileSync(new URL('../packages/score/src/catalogue/classics.json', import.meta.url), 'utf8'),
 )

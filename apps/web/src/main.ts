@@ -1,3 +1,4 @@
+import { inject } from '@vercel/analytics'
 import {
   ChevronsUpDown,
   Clapperboard,
@@ -31,6 +32,10 @@ import { bindExportDialog } from './ui/export-dialog'
 import { createLibrary } from './ui/library'
 import { bindFileDrop, bindShortcuts } from './ui/shortcuts'
 import { bindPopover, createRadioGroup, createTimeline } from './ui/transport'
+
+if (!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) {
+  inject({ mode: 'production' })
+}
 
 const playerRoot = el('player')
 const canvas = el<HTMLCanvasElement>('scene')

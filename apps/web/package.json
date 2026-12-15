@@ -19,6 +19,7 @@
     "@openpiano/motion": "workspace:*",
     "@openpiano/score": "workspace:*",
     "@openpiano/stage": "workspace:*",
+    "@vercel/analytics": "^2.0.1",
     "lucide": "catalog:",
     "mediabunny": "catalog:"
   },

@@ -28,10 +28,11 @@
       property="og:description"
       content="Local-first privacy policy for OpenPiano. MIDI parsing, audio playback, and 4K video export happen exclusively inside your browser."
     />
-    <meta property="og:image" content="https://openpiano.net/og-image.jpg" />
+    <meta property="og:image" content="https://openpiano.net/og-image.jpg?v=2" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:image" content="https://openpiano.net/og-image.jpg" />
+    <meta name="twitter:image" content="https://openpiano.net/og-image.jpg?v=2" />
     <link rel="stylesheet" href="/pages.css" />
+    <script defer src="/_vercel/insights/script.js"></script>
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -84,12 +85,12 @@
         audio samples exclusively from the same origin (<code>openpiano.net</code>).
       </p>
 
-      <h2>3. Standard Hosting Logs</h2>
+      <h2>3. Standard Hosting Logs &amp; Cookieless Analytics</h2>
       <p>
-        OpenPiano is hosted on Vercel's edge network. Like any static web host, the edge CDN may
-        temporarily process standard HTTP request metadata (IP address, request path, user agent,
-        and status code) strictly to deliver assets reliably and prevent abuse. OpenPiano does not
-        combine hosting logs with personal profiles.
+        OpenPiano is hosted on Vercel's edge network and uses Vercel Web Analytics to measure
+        aggregate, cookieless page views without personal profiles or cross-site tracking. Standard
+        HTTP request metadata (IP address, request path, user agent, and status code) may also be
+        processed temporarily by the edge CDN strictly to deliver assets reliably and prevent abuse.
       </p>
 
       <h2>4. Local AI Agent Connections (WebMCP &amp; MCP)</h2>

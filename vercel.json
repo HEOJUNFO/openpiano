@@ -112,11 +112,20 @@
       }
     },
     {
+      "src": "^/og/piece/(00[1-9]|0[1-9][0-9]|[12][0-9]{2}|3[0-2][0-9]|33[0-2])(?:-[a-z0-9-]+)?\\.png$",
+      "dest": "/api/og?id=$1"
+    },
+    {
+      "src": "^/og/?$",
+      "dest": "/api/og"
+    },
+    {
       "src": "^/piece/(00[1-9]|0[1-9][0-9]|[12][0-9]{2}|3[0-2][0-9]|33[0-2])(?:-[a-z0-9-]+)?/?$",
-      "dest": "/index.html",
-      "headers": {
-        "Content-Type": "text/html; charset=utf-8"
-      }
+      "dest": "/api/piece?id=$1"
+    },
+    {
+      "src": "^/_vercel/insights/(.*)$",
+      "dest": "/_vercel/insights/$1"
     },
     {
       "handle": "filesystem"
@@ -131,7 +140,7 @@
       }
     },
     {
-      "src": "^/.*$",
+      "src": "^/(?!_vercel/).*$",
       "has": [
         {
           "type": "header",
@@ -147,7 +156,7 @@
       }
     },
     {
-      "src": "^/.*$",
+      "src": "^/(?!_vercel/).*$",
       "has": [
         {
           "type": "header",
@@ -163,7 +172,7 @@
       }
     },
     {
-      "src": "^/.*$",
+      "src": "^/(?!_vercel/).*$",
       "dest": "/404.html",
       "status": 404,
       "headers": {

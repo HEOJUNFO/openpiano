@@ -93,3 +93,33 @@ jobs:
 
       - name: Build production bundle
         run: pnpm build
+
+      - name: Smoke-test piece and OpenGraph handlers
+        run: |
+          node -e '
+          Promise.all([import("./api/piece.js"), import("./api/og.js")]).then(async ([{ default: piece }, { default: og }]) => {
+            const assert = (await import("node:assert/strict")).default;
+            const call = (fn, method, url) => new Promise((resolve) => {
+              const chunks = [];
+              const headers = {};
+              const res = {
+                statusCode: 200,
+                setHeader(k, v) { headers[k.toLowerCase()] = v; },
+                end(c) { if (c) chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c)); resolve({ status: res.statusCode, headers, buf: Buffer.concat(chunks) }); },
+              };
+              Promise.resolve(fn({ method, url, headers: {} }, res)).catch((err) => { throw err; });
+            });
+            const page = await call(piece, "GET", "/api/piece?id=141");
+            assert.equal(page.status, 200);
+            const html = page.buf.toString("utf8");
+            assert.match(html, /<title>Clair de lune — Claude Debussy \| OpenPiano<\/title>/);
+            assert.match(html, /og\/piece\/141-clair-de-lune\.png/);
+            const img = await call(og, "GET", "/api/og?id=141");
+            assert.equal(img.status, 200);
+            assert.equal(img.headers["content-type"], "image/png");
+            assert.equal(img.buf.readUInt32BE(16), 1200);
+            assert.equal(img.buf.readUInt32BE(20), 630);
+            const nf = await call(og, "GET", "/api/og?id=999");
+            assert.equal(nf.status, 404);
+          });
+          '

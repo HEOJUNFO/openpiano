@@ -20,9 +20,9 @@ When you open or drag-and-drop a Standard MIDI File (`.mid`, `.midi`, `.kar`), O
 
 OpenPiano does not require accounts, sets zero advertising or tracking cookies, and serves all application bundles, fonts, 3D stage assets, classical MIDI files, and piano audio samples from the same origin (`openpiano.net`).
 
-## 3. Standard Edge Hosting Logs
+## 3. Standard Edge Hosting Logs & Cookieless Analytics
 
-OpenPiano is served via Vercel's global edge CDN. Standard HTTP delivery logs (request path, timestamp, status code, user agent, IP address) may be processed temporarily by the hosting provider for reliability, caching, and abuse prevention.
+OpenPiano is served via Vercel's global edge CDN and uses Vercel Web Analytics for aggregate, cookieless pageview counts without personal profiles or cross-site tracking. Standard HTTP delivery logs (request path, timestamp, status code, user agent, IP address) may also be processed temporarily by the hosting provider for reliability, caching, and abuse prevention.
 
 ## 4. WebMCP and Local MCP Connections
 
