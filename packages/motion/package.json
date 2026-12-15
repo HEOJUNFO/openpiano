@@ -1,6 +1,8 @@
 {
   "name": "@openpiano/motion",
   "version": "1.0.0",
+  "description": "Upright piano action physics, smooth wrist splines, two-hand inverse kinematics, and Film camera director.",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "exports": {

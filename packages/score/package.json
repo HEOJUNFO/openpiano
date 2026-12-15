@@ -1,6 +1,8 @@
 {
   "name": "@openpiano/score",
   "version": "1.0.0",
+  "description": "Pure piano score domain core: Standard MIDI, ABC notation, chord voicing, and 332-piece classical catalogue.",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "exports": {

@@ -1,6 +1,8 @@
 {
   "name": "@openpiano/stage",
   "version": "1.0.0",
+  "description": "Three.js WebGL 2 open-front upright piano renderer, dual-quaternion hand skinning, and optical lens pass.",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "exports": {

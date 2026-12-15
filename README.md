@@ -73,22 +73,22 @@ pnpm install
 pnpm dev
 ```
 
-Open the local URL Vite prints. OpenPiano loads a familiar piece (such as *Für Elise* or *Clair de lune*) without autoplaying; press **Space** or click **Play** to begin, or drag any `.mid`, `.midi`, or `.kar` file anywhere onto the window.
+Open the local URL Vite prints. OpenPiano loads a familiar piece (such as _Für Elise_ or _Clair de lune_) without autoplaying; press **Space** or click **Play** to begin, or drag any `.mid`, `.midi`, or `.kar` file anywhere onto the window.
 
 ### Keyboard Shortcuts
 
-| Key | Action |
-| --- | --- |
-| `Space` | Play or pause |
-| `Left` / `Right` | Seek backward or forward 5 seconds |
-| `Home` | Jump back to the start |
-| `L` | Open the 332-piece library search |
-| `C` | Cycle cameras (`Film`, `Treble`, `Bass`, `Keys`, `Level`, `Overhead`, `First person`) |
-| `H` | Show or hide the hands (keys and hammers keep moving) |
-| `W` | Toggle 16:9 full height and 21:9 cinema frame |
-| `N` / `P` | Next piece, or restart / previous piece |
-| `M` | Mute or restore volume |
-| `F` | Toggle full screen |
+| Key              | Action                                                                                |
+| ---------------- | ------------------------------------------------------------------------------------- |
+| `Space`          | Play or pause                                                                         |
+| `Left` / `Right` | Seek backward or forward 5 seconds                                                    |
+| `Home`           | Jump back to the start                                                                |
+| `L`              | Open the 332-piece library search                                                     |
+| `C`              | Cycle cameras (`Film`, `Treble`, `Bass`, `Keys`, `Level`, `Overhead`, `First person`) |
+| `H`              | Show or hide the hands (keys and hammers keep moving)                                 |
+| `W`              | Toggle 16:9 full height and 21:9 cinema frame                                         |
+| `N` / `P`        | Next piece, or restart / previous piece                                               |
+| `M`              | Mute or restore volume                                                                |
+| `F`              | Toggle full screen                                                                    |
 
 During playback, the controls fade out once the pointer rests, leaving only the subtle OpenPiano watermark. Move the pointer or press any key to bring the bar back.
 
@@ -106,16 +106,16 @@ page script -----------------------> window.openPiano ----------+
 
 ### Live Player Tools
 
-| Tool | What it does |
-| --- | --- |
-| `play_notes` | Play note names (`"C4"`, `"F#3"`, `"Bb4"`) or MIDI pitches (`21-108`) as a melody, chord, or arpeggio |
-| `play_chord` | Play named chords (`"Cmaj7"`, `"F#m7b5"`, `"C/E"`) or progressions (`["Dm7", "G7", "Cmaj7"]`) with two-hand voicing |
-| `play_music` | Perform full two-hand scores via ABC notation, exact timed notes (with optional pedals), or base64 MIDI |
-| `find_pieces` | Search the 332-piece classical library by composer or title |
-| `play_piece` | Load and play a work from the library by ID |
-| `control_playback` | Play, pause, restart, or seek to a timestamp |
-| `configure_player` | Set camera, speed (`0.25-2`), volume, mute, hands visibility, or 21:9 cinema frame |
-| `get_player_state` | Read active piece metadata, playback time, and player settings |
+| Tool               | What it does                                                                                                        |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `play_notes`       | Play note names (`"C4"`, `"F#3"`, `"Bb4"`) or MIDI pitches (`21-108`) as a melody, chord, or arpeggio               |
+| `play_chord`       | Play named chords (`"Cmaj7"`, `"F#m7b5"`, `"C/E"`) or progressions (`["Dm7", "G7", "Cmaj7"]`) with two-hand voicing |
+| `play_music`       | Perform full two-hand scores via ABC notation, exact timed notes (with optional pedals), or base64 MIDI             |
+| `find_pieces`      | Search the 332-piece classical library by composer or title                                                         |
+| `play_piece`       | Load and play a work from the library by ID                                                                         |
+| `control_playback` | Play, pause, restart, or seek to a timestamp                                                                        |
+| `configure_player` | Set camera, speed (`0.25-2`), volume, mute, hands visibility, or 21:9 cinema frame                                  |
+| `get_player_state` | Read active piece metadata, playback time, and player settings                                                      |
 
 ### Connect an External MCP Client
 
@@ -172,12 +172,12 @@ C,4 G,2 | F,4 C2 | G,4 B,2 | C,6 |`,
 
 Why ABC notation for LLMs? It avoids manual timestamp math, supports keys, accidentals, chords, tuplets, grace notes, repeats, and tempo changes, and uses roughly 6x fewer tokens than JSON note arrays (measured on a 72-note waltz with `o200k_base`):
 
-| Format | Tokens |
-| --- | --- |
-| `abc` | 235 |
-| `midi_base64` | 543 |
-| `notes` (`unit: "beats"`) | 1,165 |
-| `notes` (`unit: "seconds"`) | 1,431 |
+| Format                      | Tokens |
+| --------------------------- | ------ |
+| `abc`                       | 235    |
+| `midi_base64`               | 543    |
+| `notes` (`unit: "beats"`)   | 1,165  |
+| `notes` (`unit: "seconds"`) | 1,431  |
 
 If a browser withholds audio before the user clicks the page, the tool still loads the score cleanly and returns `playing: false` with a prompt asking the user to click **Play**.
 
@@ -269,11 +269,15 @@ node --import tsx art/music/classics.ts /path/to/ClassicalPianoMIDI-dataset
 
 ---
 
-## Credits & Licenses
+## License & Credits
 
-| Asset | Source | License |
-| --- | --- | --- |
+OpenPiano source code is licensed under the [MIT License](LICENSE). Contributions are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+
+Bundled piano recordings, classical MIDI sequences, the hand base mesh, and fonts remain under their respective open licenses (summarized in [NOTICE](NOTICE)):
+
+| Asset                       | Source                                                                                                                                            | License                                           |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
 | Piano samples (48 kHz FLAC) | Accurate-Salamander Grand Piano V6.3 (Chisato Yamauchi, Hiroharu Narikawa, Jeff Learman; adapted from Alexander Holm's Salamander Grand Piano V3) | [CC BY 3.0](public/licenses/salamander-grand.txt) |
-| 332 classical MIDI works | Bernd Krueger's [Classical Piano MIDI Page](http://www.piano-midi.de) (all 25 composers in the public domain worldwide) | [CC BY-SA 3.0 DE](public/licenses/piano-midi.txt) |
-| Hand base mesh | Blender Studio Human Base Meshes bundle v1.4.1 | See [stage credits](public/stage/credits.txt) |
-| Full attribution ledgers | [Music credits](public/music/credits.txt) · [MIDI license ledger](public/music/classics/LICENSES.tsv) · `dist/third-party.md` | Various open licenses |
+| 332 classical MIDI works    | Bernd Krueger's [Classical Piano MIDI Page](http://www.piano-midi.de) (all 25 composers in the public domain worldwide)                           | [CC BY-SA 3.0 DE](public/licenses/piano-midi.txt) |
+| Hand base mesh              | Blender Studio Human Base Meshes bundle v1.4.1                                                                                                    | [CC0 1.0](public/stage/credits.txt)               |
+| Full attribution ledgers    | [Music credits](public/music/credits.txt) · [MIDI license ledger](public/music/classics/LICENSES.tsv) · `dist/third-party.md`                     | Various open licenses                             |

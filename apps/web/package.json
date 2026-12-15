@@ -1,6 +1,8 @@
 {
   "name": "@openpiano/web",
   "version": "1.0.0",
+  "description": "OpenPiano browser application, HUD, Web Worker, and WebCodecs video exporter.",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "scripts": {

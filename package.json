@@ -1,6 +1,27 @@
 {
   "name": "openpiano",
   "version": "1.0.0",
+  "description": "3D open-front upright concert piano MIDI player for the browser with 48 kHz lossless audio, biomechanical hand fingering, 4K export, and WebMCP/MCP control.",
+  "license": "MIT",
+  "homepage": "https://openpiano.net",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/qiao/openpiano.git"
+  },
+  "bugs": {
+    "url": "https://github.com/qiao/openpiano/issues"
+  },
+  "keywords": [
+    "piano",
+    "midi",
+    "webgl",
+    "threejs",
+    "web-audio",
+    "webcodecs",
+    "webmcp",
+    "mcp",
+    "music"
+  ],
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.8.0",

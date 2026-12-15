@@ -1,6 +1,8 @@
 {
   "name": "@openpiano/fingering",
   "version": "1.0.0",
+  "description": "Biomechanical dynamic-programming two-hand piano fingering planner.",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "exports": {

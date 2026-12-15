@@ -1,0 +1,17 @@
+dist/
+dist-types/
+exports/
+.work/
+.venv/
+.vercel/
+node_modules/
+pnpm-lock.yaml
+public/music/
+public/stage/
+public/licenses/
+packages/score/src/catalogue/*.json
+packages/motion/src/data/*.json
+packages/stage/src/data/*.json
+packages/audio/src/calibration.json
+reports/
+research_notes/

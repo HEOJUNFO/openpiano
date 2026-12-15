@@ -1,6 +1,8 @@
 {
   "name": "@openpiano/agent",
   "version": "1.0.0",
+  "description": "Shared OpenPiano AI agent tools, WebMCP registration, and browser MCP bridge client.",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "exports": {

@@ -1,6 +1,8 @@
 {
   "name": "@openpiano/audio",
   "version": "1.0.0",
+  "description": "Progressively streamed 48 kHz lossless Web Audio piano engine and offline stereo renderer.",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "exports": {

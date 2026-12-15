@@ -1,6 +1,8 @@
 {
   "name": "@openpiano/mcp",
   "version": "1.0.0",
+  "description": "Node.js Model Context Protocol (MCP) server (stdio and Streamable HTTP) and loopback WebSocket bridge hub for OpenPiano.",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "exports": {
