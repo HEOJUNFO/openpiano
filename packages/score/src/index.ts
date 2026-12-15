@@ -6,6 +6,21 @@ export type { Sketch, Tone } from './midi/write'
 export { parseAbc } from './abc/compile'
 export type { AbcScore } from './abc/compile'
 export {
+  buildChordSketch,
+  buildNotesSketch,
+  formatPitch,
+  parseChord,
+  parsePitch,
+} from './theory'
+export type {
+  ChordOptions,
+  ChordPlayStyle,
+  ChordSketchOptions,
+  NotePlayStyle,
+  NotesSketchOptions,
+  VoicedChord,
+} from './theory'
+export {
   firstPiece,
   normalizeSearchText,
   pieces,

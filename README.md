@@ -65,34 +65,94 @@ samples from the same server as the page.
 | M | Mute or restore the sound |
 | F | Enter or leave full screen |
 
-## Let an agent play the piano
+## Let an agent play the piano (WebMCP & MCP)
 
-The page gives five tools to AI agents through
-[WebMCP](https://webmachinelearning.github.io/webmcp/). An agent of the
-browser can then write music and play it, without a file.
+OpenPiano exposes eight tools to AI agents over both
+[WebMCP](https://webmachinelearning.github.io/webmcp/) (for in-browser agents)
+and the [Model Context Protocol (MCP)](https://modelcontextprotocol.io/)
+(for external desktop/CLI agents such as Claude Code, Claude Desktop, Cursor,
+or Antigravity).
 
 ```text
-agent of the browser ──┐
-                       ├─> document.modelContext ─> tool ─> MIDI bytes ─> player
-script in the page ────┘      (or window.openPiano)
+external MCP agent (stdio / HTTP) ─> @openpiano/mcp ─(WS :4177)─┐
+in-browser agent (WebMCP) ─────────> document.modelContext ─────┼─> tool ─> player
+script in the page ────────────────> window.openPiano ──────────┘
 ```
 
 | Tool | Function |
 | --- | --- |
-| `play_music` | Play music that the agent sends |
-| `find_pieces` | Search the library by composer or by title |
-| `play_piece` | Play one piece of the library |
-| `control_playback` | Play, pause, start again or go to a position |
-| `get_player_state` | Read the title, the length, the position and the play state |
+| `play_notes` | Play individual notes (`"C4"`, `"F#3"`, `"Bb4"`, or MIDI `21–108`) as a sequence, chord, or arpeggio |
+| `play_chord` | Play a named chord (`"Cmaj7"`, `"F#m7b5"`, `"C/E"`) or progression (`["Dm7", "G7", "Cmaj7"]`) with two-hand voicing |
+| `play_music` | Play full two-hand music via ABC notation, exact timed note events (with optional pedals), or base64 MIDI |
+| `find_pieces` | Search the 332-piece classical library by composer or title |
+| `play_piece` | Load and play one piece from the classical library |
+| `control_playback` | Play, pause, restart, or seek to a position |
+| `configure_player` | Set camera angle (`auto`, `treble`, `bass`, `touch`, `level`, `intimate`, `pov`), speed, volume, mute, hands, or 21:9 frame |
+| `get_player_state` | Read current piece metadata, playback position, camera, speed, volume, hands, and frame mode |
 
-`play_music` takes the music in one of three forms:
+### Connect an external MCP client (stdio or Streamable HTTP)
+
+Add OpenPiano to your MCP client configuration (Claude Code, Claude Desktop,
+Cursor, Antigravity, etc.):
+
+```json
+{
+  "mcpServers": {
+    "openpiano": {
+      "command": "pnpm",
+      "args": ["--dir", "/path/to/openpiano", "--silent", "mcp"]
+    }
+  }
+}
+```
+
+Or run the standalone Streamable HTTP MCP server on `http://127.0.0.1:4177/mcp`:
+
+```sh
+pnpm mcp:http
+```
+
+How it connects to the website:
+- OpenPiano's MCP server hosts a loopback WebSocket bridge at `ws://127.0.0.1:4177/ws`
+  (and serves `dist/` at `http://127.0.0.1:4177/` if you have run `pnpm build`).
+- Any OpenPiano tab opened on `localhost` / `127.0.0.1` (`pnpm dev`, `pnpm preview`, or
+  `http://127.0.0.1:4177/`) connects to the bridge automatically. Multiple stdio MCP
+  clients share the same bridge hub seamlessly.
+- On a remote host, append `?mcp=1` (or `?mcp=ws://127.0.0.1:4177/ws`) to pair that tab
+  with your local MCP server, or pass `?mcp=off` on localhost to disable auto-connect.
+- The MCP server also exposes resources (`openpiano://state`, `openpiano://library`,
+  `openpiano://guide/composing`) and prompts (`play-chord-progression`, `compose-piano-piece`).
+
+### Examples
+
+Play a single chord or progression:
+
+```js
+await window.openPiano.callTool('play_chord', {
+  chords: ['Dm7', 'G7', 'Cmaj7'],
+  style: 'arpeggio',
+})
+```
+
+Play individual notes or a scale:
+
+```js
+await window.openPiano.callTool('play_notes', {
+  notes: ['C4', 'E4', 'G4', 'B4', 'C5'],
+  style: 'arpeggio',
+})
+```
+
+`play_music` takes full music in one of three forms:
 
 ```ts
 interface PlayMusicInput {
   /** ABC notation. V:1 is the right hand and V:2 is the left hand. */
   abc?: string
-  /** Exact note events. */
-  notes?: { pitch: number; time: number; duration: number; velocity?: number; hand?: 'left' | 'right' }[]
+  /** Exact note events (MIDI pitch 21–108 or note name like "C4"). */
+  notes?: { pitch: number | string; time: number; duration: number; velocity?: number; hand?: 'left' | 'right' }[]
+  /** Optional sustain pedal spans for `notes`, in the selected `unit`. */
+  pedals?: { time: number; duration: number }[]
   /** The unit of `time` and `duration` in `notes`. Default: seconds. */
   unit?: 'seconds' | 'beats'
   /** Quarter notes for each minute, for the unit "beats". Default 120. */
@@ -105,7 +165,7 @@ interface PlayMusicInput {
 }
 ```
 
-ABC notation is the first choice for an agent that writes the music itself.
+ABC notation is the first choice for an agent that writes full pieces itself.
 Language models write it with few faults, and the agent does no time
 arithmetic. It is also the shortest form. For one waltz of 72 notes, with
 one tokenizer (`o200k_base`):
@@ -118,8 +178,7 @@ one tokenizer (`o200k_base`):
 | `notes` with the unit "seconds" | 1431 |
 
 Use `notes` for exact timing and for the loudness of each note. Use
-`midi_base64` when the agent has a MIDI file. A model cannot write that
-form by hand.
+`midi_base64` when the agent has a MIDI file.
 
 The result is an object. `ok: false` comes with an `error` text that says
 what to correct. `warnings` name a bar with a wrong length and voices that
@@ -134,21 +193,18 @@ A tool call is not a user gesture. A browser can hold the sound of a page
 until a person acts on it. The result then has `playing: false` and a
 `sound` text, and the page asks the person to select **Play**.
 
-WebMCP is not on by default in Chrome. To try it, start Chrome with
-`--enable-features=WebMCP`, or set `chrome://flags/#enable-webmcp-testing`.
-The **WebMCP** pane in the Application panel of DevTools lists the tools
-and runs them. In a browser without WebMCP, an agent that can run a script
-in the page uses the same tools through `window.openPiano`:
+### WebMCP in Chrome
 
-```js
-await window.openPiano.callTool('play_music', {
-  abc: 'T:Scale\nM:4/4\nL:1/4\nQ:1/4=120\nK:C\nC D E F | G A B c |]',
-})
-```
+WebMCP is behind a feature flag in Chrome. Start Chrome with
+`--enable-features=WebMCP`, or set `chrome://flags/#enable-webmcp-testing`.
+OpenPiano registers all eight tools via `document.modelContext.registerTool`
+(with fallback to `navigator.modelContext`). The **WebMCP** pane in DevTools
+lists the tools and runs them. In a browser without WebMCP, scripts in the
+page can call the same tools through `window.openPiano`.
 
 The ABC reader knows the header fields, keys and modes, accidentals,
 lengths, chords, rests, ties, tuplets, broken rhythm, grace notes, voices,
-dynamics, repeats with endings and tempo changes. It has no pedal marks.
+dynamics, repeats with endings and tempo changes.
 
 ## Architecture
 
@@ -157,12 +213,13 @@ TypeScript project references (`tsc -b`):
 
 ```text
 apps/web (@openpiano/web)                Composition root, DOM UI, worker, video export
-  ├── @openpiano/agent                   WebMCP & page tool adapters (PlayerPort)
+  ├── @openpiano/agent                   Shared tools, WebMCP registration, browser MCP bridge
   ├── @openpiano/stage                   Three.js WebGL 2 upright piano stage & lens pass
   │     └── @openpiano/motion            Action physics, hand/arm IK, camera director
   ├── @openpiano/audio                   Web Audio sampled grand piano & offline render
   └── @openpiano/fingering               Biomechanical hand & finger assignment solver
-        └── @openpiano/score             Pure domain core: types, MIDI, ABC, catalogue
+        └── @openpiano/score             Pure domain core: types, MIDI, ABC, chords, catalogue
+packages/mcp (@openpiano/mcp)            Node.js MCP server (stdio + Streamable HTTP) & WS bridge hub
 ```
 
 ## Build and test

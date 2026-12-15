@@ -1,3 +1,4 @@
+import type { BridgeHandle } from './bridge'
 import type { AgentTool, ToolResult } from './tools'
 
 /** The part of the WebMCP interface that this page uses. */
@@ -9,6 +10,8 @@ interface ModelContext {
 export interface PageTools {
   listTools(): Pick<AgentTool, 'name' | 'title' | 'description' | 'inputSchema'>[]
   callTool(name: string, input?: Record<string, unknown>): Promise<ToolResult>
+  /** Live MCP WebSocket bridge handle when enabled in the browser. */
+  bridge?: BridgeHandle
 }
 
 declare global {
@@ -20,13 +23,13 @@ declare global {
 /**
  * Give the tools to the agents of the browser through WebMCP.
  *
- * All WebMCP calls are in this function, because the interface is not final. The browser
- * moved it from `navigator.modelContext` to `document.modelContext`. A browser without
- * WebMCP has neither, and the page then only gets `window.openPiano`.
+ * Uses `document.modelContext` (2026 W3C WebMCP draft / Chrome 150+) with fallback to
+ * `navigator.modelContext` (early preview builds). A browser without WebMCP still receives
+ * `window.openPiano` and can be controlled by external MCP clients over the bridge.
  *
  * The result is a function that removes the tools.
  */
-export function shareTools(tools: AgentTool[]): () => void {
+export function shareTools(tools: AgentTool[], bridge?: BridgeHandle): () => void {
   const run = async (tool: AgentTool, input: unknown): Promise<ToolResult> => {
     try {
       return await tool.run(input && typeof input === 'object' ? { ...input } : {})
@@ -75,10 +78,12 @@ export function shareTools(tools: AgentTool[]): () => void {
         const tool = tools.find((t) => t.name === name)
         return tool ? run(tool, input) : { ok: false, error: `No tool has the name "${name}".` }
       },
+      ...(bridge ? { bridge } : {}),
     }
   }
   return () => {
     controller.abort()
+    bridge?.disconnect()
     if (typeof window !== 'undefined') delete window.openPiano
   }
 }

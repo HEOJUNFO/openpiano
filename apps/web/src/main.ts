@@ -18,7 +18,7 @@ import {
   X,
   createIcons,
 } from 'lucide'
-import { agentTools, shareTools } from '@openpiano/agent'
+import { agentTools, connectMcpBridge, shareTools } from '@openpiano/agent'
 import { labels } from '@openpiano/motion'
 import type { View } from '@openpiano/motion'
 import { firstPiece, pieces } from '@openpiano/score'
@@ -40,12 +40,30 @@ const chrome = createChrome(() => player?.resize())
 const timeline = createTimeline()
 const library = createLibrary(pieces, (piece) => void player.load(piece, true))
 
+const SPEED_PRESETS = {
+  '0.5': '0.5×',
+  '0.75': '0.75×',
+  '1.0': '1×',
+  '1.25': '1.25×',
+  '1.5': '1.5×',
+  '2.0': '2×',
+} as const
+const SPEED_KEYS = Object.keys(SPEED_PRESETS) as (keyof typeof SPEED_PRESETS)[]
+
+let selectCamera: ((view: View, notify?: boolean) => void) | undefined
+let selectSpeed: ((key: keyof typeof SPEED_PRESETS, notify?: boolean) => void) | undefined
+
 player = new PlayerController({
   canvas,
   pieces,
   chrome,
   timeline,
   onPieceChange: (piece) => library.setCurrent(piece),
+  onViewChange: (view) => selectCamera?.(view, false),
+  onSpeedChange: (speed) => {
+    const key = SPEED_KEYS.find((k) => Number(k) === speed)
+    if (key) selectSpeed?.(key, false)
+  },
 })
 
 // Transport and popover controls
@@ -68,16 +86,16 @@ document
   .querySelectorAll<HTMLButtonElement>('[data-close]')
   .forEach((btn) => (btn.onclick = () => btn.closest('dialog')?.close()))
 
-const selectCamera = createRadioGroup<View>(
+selectCamera = createRadioGroup<View>(
   'angles',
   labels,
   player.view,
   (view) => player.setView(view),
   (view) => (view === 'auto' ? '' : imageUrl(view)),
 )
-createRadioGroup<string>(
+selectSpeed = createRadioGroup<keyof typeof SPEED_PRESETS>(
   'rates',
-  { '0.5': '0.5×', '0.75': '0.75×', '1.0': '1×', '1.25': '1.25×', '1.5': '1.5×', '2.0': '2×' },
+  SPEED_PRESETS,
   '1.0',
   (rate) => player.setSpeed(Number(rate)),
 )
@@ -126,7 +144,9 @@ createIcons({
   },
 })
 
-shareTools(agentTools(player.toAgentPort()))
+const tools = agentTools(player.toAgentPort())
+const bridge = connectMcpBridge(tools)
+shareTools(tools, bridge)
 
 // Show the initial piece name before controls fade in so layout never shifts on load.
 const first = firstPiece()

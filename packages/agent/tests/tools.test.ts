@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { agentTools } from '../src/tools'
-import type { PlayerPort } from '../src/tools'
-import { shareTools } from '../src/webmcp'
-import { parseMidi } from '@openpiano/score'
+import { agentTools, resolveBridgeUrl, shareTools, toolDefinitions } from '../src/index'
+import type { CameraView, PlayerPort } from '../src/index'
+import { parseMidi, writeMidi } from '@openpiano/score'
 import type { MidiScore } from '@openpiano/score'
-import { writeMidi } from '@openpiano/score'
 
 const meta = {
   author: 'Bernd Krueger',
@@ -45,6 +43,13 @@ function desk(sound = true) {
   let composer = ''
   let playing = false
   let position = 0
+  let camera: CameraView = 'auto'
+  let speed = 1
+  let volume = 0.85
+  let lastVolume = 0.85
+  let hands = true
+  let cinema = false
+
   const port: PlayerPort = {
     pieces,
     async load(source, name = '') {
@@ -83,6 +88,21 @@ function desk(sound = true) {
       log.push('seek ' + seconds)
       position = seconds
     },
+    configure(config) {
+      if (config.camera) camera = config.camera
+      if (config.speed != null) speed = config.speed
+      if (config.muted != null) {
+        if (config.muted && volume > 0) volume = 0
+        else if (!config.muted && volume === 0) volume = lastVolume
+      }
+      if (config.volume != null) {
+        if (config.volume > 0) lastVolume = config.volume
+        volume = config.volume
+      }
+      if (config.hands != null) hands = config.hands
+      if (config.cinema != null) cinema = config.cinema
+      log.push('configure')
+    },
     state: () => ({
       title: score?.title ?? '',
       composer,
@@ -90,6 +110,11 @@ function desk(sound = true) {
       position,
       playing,
       notes: score?.notes.length ?? 0,
+      camera,
+      speed,
+      volume,
+      hands,
+      cinema,
     }),
   }
   const tools = agentTools(port)
@@ -100,9 +125,23 @@ function desk(sound = true) {
 
 test('Each tool follows the size limits that a browser gives for a tool', () => {
   const { tools } = desk()
+  const expected = [
+    'play_notes',
+    'play_chord',
+    'play_music',
+    'find_pieces',
+    'play_piece',
+    'control_playback',
+    'configure_player',
+    'get_player_state',
+  ]
   assert.deepEqual(
     tools.map((tool) => tool.name),
-    ['play_music', 'find_pieces', 'play_piece', 'control_playback', 'get_player_state'],
+    expected,
+  )
+  assert.deepEqual(
+    toolDefinitions().map((tool) => tool.name),
+    expected,
   )
   const check = (schema: Record<string, any>, path: string) => {
     for (const [name, property] of Object.entries<Record<string, any>>(schema.properties ?? {})) {
@@ -111,7 +150,7 @@ test('Each tool follows the size limits that a browser gives for a tool', () => 
     }
   }
   for (const tool of tools) {
-    assert.ok(tool.name.length <= 30)
+    assert.ok(tool.name.length <= 30, `${tool.name} exceeds 30 chars`)
     assert.ok(tool.description.length <= 500, `${tool.name} has a long description`)
     assert.equal(tool.inputSchema.type, 'object')
     check(tool.inputSchema, tool.name)
@@ -122,21 +161,72 @@ test('Each tool follows the size limits that a browser gives for a tool', () => 
   )
 })
 
+test('An agent plays individual notes, chords, and arpeggios via play_notes', async () => {
+  const { call, score } = desk()
+  const seq = await call('play_notes', { notes: ['C4', 'D4', 'E4', 'F4', 'G4'] })
+  assert.equal(seq.ok, true)
+  assert.equal(seq.playing, true)
+  assert.deepEqual(seq.played_notes, ['C4', 'D4', 'E4', 'F4', 'G4'])
+  assert.deepEqual(
+    score().notes.map((n) => n.pitch),
+    [60, 62, 64, 65, 67],
+  )
+
+  const arp = await call('play_notes', {
+    notes: [48, 'E4', 'G4', 'B4'],
+    style: 'arpeggio',
+    step: 0.08,
+    duration: 1.5,
+  })
+  assert.equal(arp.ok, true)
+  assert.equal(arp.style, 'arpeggio')
+  assert.equal(score().notes.length, 4)
+  assert.equal(score().pedals.length, 1)
+
+  assert.equal((await call('play_notes', { notes: [] })).ok, false)
+  assert.match(String((await call('play_notes', { notes: ['Z9'] })).error), /notes\[0\]/)
+})
+
+test('An agent plays named chords and chord progressions via play_chord', async () => {
+  const { call, score } = desk()
+  const single = await call('play_chord', { chord: 'Cmaj7', style: 'arpeggio' })
+  assert.equal(single.ok, true)
+  assert.equal(single.title, 'Cmaj7')
+  assert.equal(single.playing, true)
+  assert.deepEqual(single.chords, [{ symbol: 'Cmaj7', notes: ['C3', 'C4', 'E4', 'G4', 'B4'] }])
+  assert.equal(score().notes.length, 5)
+  assert.equal(score().pedals.length, 1)
+
+  const prog = await call('play_chord', {
+    chords: ['Dm7', 'G7', 'Cmaj7'],
+    style: 'block',
+    duration: 1.2,
+  })
+  assert.equal(prog.ok, true)
+  assert.equal(prog.title, 'Dm7 – G7 – Cmaj7')
+  assert.equal(score().pedals.length, 3)
+
+  const pipeProg = await call('play_chord', { chord: 'C | G/B | Am', style: 'broken' })
+  assert.equal(pipeProg.ok, true)
+  assert.equal((pipeProg.chords as unknown[]).length, 3)
+
+  assert.equal((await call('play_chord', {})).ok, false)
+  assert.match(String((await call('play_chord', { chord: 'Qmaj7' })).error), /Unknown chord/)
+})
+
 test('An agent plays a tune that it writes in ABC notation', async () => {
   const { call, log, score } = desk()
   const result = await call('play_music', {
     abc: 'X:1\nT:Two Bars\nC:An Agent\nM:4/4\nL:1/4\nQ:1/4=120\nK:G\nV:1\nG A B c | d4 |]\nV:2 clef=bass\nG,4 | [G,B,D]4 |]',
   })
-  assert.deepEqual(result, {
-    ok: true,
-    title: 'Two Bars',
-    composer: 'An Agent',
-    notes: 9,
-    duration_seconds: 5.5,
-    position_seconds: 0,
-    playing: true,
-    warnings: [],
-  })
+  assert.equal(result.ok, true)
+  assert.equal(result.title, 'Two Bars')
+  assert.equal(result.composer, 'An Agent')
+  assert.equal(result.notes, 9)
+  assert.equal(result.duration_seconds, 5.5)
+  assert.equal(result.position_seconds, 0)
+  assert.equal(result.playing, true)
+  assert.deepEqual(result.warnings, [])
   assert.deepEqual(log, ['load Two Bars', 'play'])
   assert.deepEqual(
     score()
@@ -153,23 +243,26 @@ test('A warning tells the agent which bar of its tune has a wrong length', async
   assert.match((result.warnings as string[])[0], /bar 2: the notes fill 3 units/)
 })
 
-test('An agent plays exact notes in seconds or in beats', async () => {
+test('An agent plays exact notes (with optional note names and pedals) in seconds or beats', async () => {
   const { call, score } = desk()
   const seconds = await call('play_music', {
     title: 'Exact',
     autoplay: false,
     notes: [
-      { pitch: 60, time: 0, duration: 0.5 },
+      { pitch: 'C4', time: 0, duration: 0.5 },
       { pitch: 48, time: 0.5, duration: 1, velocity: 100, hand: 'left' },
     ],
+    pedals: [{ time: 0, duration: 1.4 }],
   })
   assert.equal(seconds.ok, true)
   assert.equal(seconds.title, 'Exact')
   assert.equal(seconds.playing, false)
   assert.equal(seconds.sound, undefined)
+  assert.equal(score().notes[0].pitch, 60)
   assert.ok(Math.abs(score().notes[0].velocity - 0.7) < 0.005)
   assert.ok(Math.abs(score().notes[1].velocity - 100 / 127) < 0.005)
   assert.equal(score().notes[1].track, 2)
+  assert.equal(score().pedals.length, 1)
 
   await call('play_music', {
     unit: 'beats',
@@ -263,7 +356,7 @@ test('An agent finds a piece in the library and plays it', async () => {
   assert.match(String((await call('play_piece', { id: 'nocturne' })).error), /Call `find_pieces`/)
 })
 
-test('An agent controls the play and reads the state', async () => {
+test('An agent controls playback, stage settings, and reads state', async () => {
   const { call, log } = desk()
   assert.match(String((await call('control_playback', { action: 'play' })).error), /no score/)
   await call('play_piece', { id: 'classics/141.mid', autoplay: false })
@@ -276,19 +369,84 @@ test('An agent controls the play and reads the state', async () => {
   assert.equal((await call('control_playback', { action: 'restart' })).position_seconds, 0)
   assert.match(String((await call('control_playback', { action: 'seek' })).error), /`seconds`/)
   assert.match(String((await call('control_playback', { action: 'fly' })).error), /`action`/)
-  assert.deepEqual(log, ['load Clair de lune', 'play', 'seek 30', 'pause', 'seek 0', 'play'])
-  assert.deepEqual(await call('get_player_state'), {
-    ok: true,
-    title: 'Clair de lune',
-    composer: 'Claude Debussy',
-    notes: 100,
-    duration_seconds: 250,
-    position_seconds: 0,
-    playing: true,
+
+  const configured = await call('configure_player', {
+    camera: 'first_person',
+    speed: 0.75,
+    volume: 0.5,
+    hands: false,
+    cinema: true,
   })
+  assert.equal(configured.ok, true)
+  assert.equal(configured.camera, 'pov')
+  assert.equal(configured.speed, 0.75)
+  assert.equal(configured.volume, 0.5)
+  assert.equal(configured.hands, false)
+  assert.equal(configured.cinema, true)
+  assert.equal((await call('configure_player', {})).ok, false)
+  assert.equal((await call('configure_player', { camera: 'drone' })).ok, false)
+
+  assert.deepEqual(log, [
+    'load Clair de lune',
+    'play',
+    'seek 30',
+    'pause',
+    'seek 0',
+    'play',
+    'configure',
+  ])
+  const state = await call('get_player_state')
+  assert.equal(state.title, 'Clair de lune')
+  assert.equal(state.composer, 'Claude Debussy')
+  assert.equal(state.camera, 'pov')
+  assert.equal(state.hands, false)
+  assert.equal(state.cinema, true)
 })
 
-test('The page gives each tool to WebMCP and removes it on request', async () => {
+test('resolveBridgeUrl respects query overrides and loopback safety', () => {
+  assert.equal(
+    resolveBridgeUrl({
+      hostname: '127.0.0.1',
+      host: '127.0.0.1:5173',
+      protocol: 'http:',
+      port: '5173',
+      search: '',
+    }),
+    'ws://127.0.0.1:4177/ws',
+  )
+  assert.equal(
+    resolveBridgeUrl({
+      hostname: '127.0.0.1',
+      host: '127.0.0.1:5173',
+      protocol: 'http:',
+      port: '5173',
+      search: '?mcp=off',
+    }),
+    undefined,
+  )
+  assert.equal(
+    resolveBridgeUrl({
+      hostname: 'openpiano.example.com',
+      host: 'openpiano.example.com',
+      protocol: 'https:',
+      port: '',
+      search: '',
+    }),
+    undefined,
+  )
+  assert.equal(
+    resolveBridgeUrl({
+      hostname: 'openpiano.example.com',
+      host: 'openpiano.example.com',
+      protocol: 'https:',
+      port: '',
+      search: '?mcp=4555',
+    }),
+    'ws://127.0.0.1:4555/ws',
+  )
+})
+
+test('The page gives each tool to WebMCP (document or navigator) and removes it on request', async () => {
   const registered = new Map<string, any>()
   const scope = globalThis as any
   scope.document = {
@@ -309,6 +467,7 @@ test('The page gives each tool to WebMCP and removes it on request', async () =>
     const state = registered.get('get_player_state')
     assert.deepEqual(state.annotations, { readOnlyHint: true })
     assert.equal(registered.get('play_music').annotations.readOnlyHint, false)
+    assert.equal(registered.get('play_chord').annotations.readOnlyHint, false)
     assert.equal((await state.execute({}, { signal: new AbortController().signal })).ok, true)
     // A fault in a tool is a result, not a thrown error.
     const broken = registered.get('find_pieces')

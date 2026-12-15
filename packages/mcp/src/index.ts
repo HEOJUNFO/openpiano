@@ -1,0 +1,6 @@
+export { acquireBridge, RemoteBridgeClient } from './bridge-client'
+export type { AcquiredBridge } from './bridge-client'
+export { BridgeHub } from './bridge-hub'
+export type { BridgeHubOptions } from './bridge-hub'
+export type { BridgeExecutor, BridgeStatus, TabInfo } from './bridge-types'
+export { createOpenPianoMcpServer } from './server'

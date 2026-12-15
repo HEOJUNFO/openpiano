@@ -15,6 +15,8 @@ export interface PlayerDeps {
   chrome: Chrome
   timeline: Timeline
   onPieceChange: (piece?: Piece) => void
+  onViewChange?: (view: View) => void
+  onSpeedChange?: (speed: number) => void
 }
 
 /** Coordinates audio playback, 3D stage rendering, worker score loading, and agent control. */
@@ -25,6 +27,8 @@ export class PlayerController {
   private readonly chrome: Chrome
   private readonly timeline: Timeline
   private readonly onPieceChange: (piece?: Piece) => void
+  private readonly onViewChange: ((view: View) => void) | undefined
+  private readonly onSpeedChange: ((speed: number) => void) | undefined
   private readonly stageReady: Promise<Stage>
 
   private stageInstance: Stage | undefined
@@ -50,6 +54,8 @@ export class PlayerController {
     this.chrome = deps.chrome
     this.timeline = deps.timeline
     this.onPieceChange = deps.onPieceChange
+    this.onViewChange = deps.onViewChange
+    this.onSpeedChange = deps.onSpeedChange
     this.currentView = deps.chrome.motionReduced ? 'treble' : 'auto'
 
     this.chrome.setCamera(this.currentView)
@@ -111,12 +117,14 @@ export class PlayerController {
   setView(view: View) {
     this.currentView = view
     this.chrome.setCamera(view)
+    this.onViewChange?.(view)
     this.draw()
   }
 
   setSpeed(speed: number) {
     this.piano.speed = speed
     this.chrome.setSpeed(speed)
+    this.onSpeedChange?.(speed)
   }
 
   setVolume(level: number) {
@@ -316,6 +324,17 @@ export class PlayerController {
         if (this.isPlaying) this.stop()
       },
       seek: (seconds) => this.seek(seconds),
+      configure: (config) => {
+        if (config.camera) this.setView(config.camera)
+        if (config.speed != null) this.setSpeed(config.speed)
+        if (config.muted != null) {
+          if (config.muted && this.piano.volume > 0) this.setVolume(0)
+          else if (!config.muted && this.piano.volume === 0) this.setVolume(this.lastVolume)
+        }
+        if (config.volume != null) this.setVolume(config.volume)
+        if (config.hands != null) this.setHandsShown(config.hands)
+        if (config.cinema != null) this.chrome.setCinemaFrame(config.cinema)
+      },
       state: () => ({
         title: this.scoreData?.title ?? '',
         composer: this.scoreComposer,
@@ -323,6 +342,11 @@ export class PlayerController {
         position: this.scoreData ? this.piano.time : 0,
         playing: this.isPlaying,
         notes: this.scoreData?.notes.length ?? 0,
+        camera: this.currentView,
+        speed: this.piano.speed,
+        volume: this.piano.volume,
+        hands: this.handsVisible,
+        cinema: this.chrome.isCinemaFrame,
       }),
     }
   }

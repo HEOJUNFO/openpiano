@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict'
 
-const names = ['play_music', 'find_pieces', 'play_piece', 'control_playback', 'get_player_state']
+const names = [
+  'play_notes',
+  'play_chord',
+  'play_music',
+  'find_pieces',
+  'play_piece',
+  'control_playback',
+  'configure_player',
+  'get_player_state',
+]
 const tune = [
   'X:1',
   'T:Two Bars',
@@ -104,6 +113,39 @@ export async function checkAgent(browser, url) {
     assert.equal(await page.getAttribute('#play', 'aria-label'), 'Play')
     const moved = await call(page, 'control_playback', { action: 'seek', seconds: 2 })
     assert.equal(moved.position_seconds, 2)
+
+    // Play individual notes and named chord progressions directly.
+    const seq = await call(page, 'play_notes', {
+      notes: ['C4', 'E4', 'G4', 'C5'],
+      style: 'arpeggio',
+    })
+    assert.equal(seq.ok, true, seq.error)
+    assert.equal(seq.playing, true)
+    assert.deepEqual(seq.played_notes, ['C4', 'E4', 'G4', 'C5'])
+
+    const chord = await call(page, 'play_chord', {
+      chords: ['Dm7', 'G7', 'Cmaj7'],
+      style: 'arpeggio',
+      duration: 1.2,
+    })
+    assert.equal(chord.ok, true, chord.error)
+    assert.equal(chord.playing, true)
+    assert.equal(await page.textContent('#title'), 'Dm7 – G7 – Cmaj7')
+
+    // Configure stage settings (camera, hands, speed, cinema frame).
+    const cfg = await call(page, 'configure_player', {
+      camera: 'pov',
+      hands: false,
+      speed: 0.75,
+      cinema: true,
+    })
+    assert.equal(cfg.ok, true, cfg.error)
+    assert.equal(cfg.camera, 'pov')
+    assert.equal(await page.textContent('#angleName'), 'First person')
+    assert.equal(await page.textContent('#rateName'), '0.75×')
+    assert.equal(await page.getAttribute('#hands', 'aria-pressed'), 'false')
+    assert.equal(await page.getAttribute('#frame', 'aria-pressed'), 'true')
+    await call(page, 'configure_player', { camera: 'auto', hands: true, speed: 1, cinema: false })
 
     // A fault comes back as text that the agent can read.
     const fault = await call(page, 'play_music', { abc: 'X:1\nT:Empty\nK:C\n' })

@@ -7,6 +7,7 @@ import { checkBrand } from './brand.mjs'
 import { checkFullScreen } from './full.mjs'
 import { checkKeyEdge } from './key-edge.mjs'
 import { checkHandLight } from './hand-light.mjs'
+import { checkMcp } from './mcp.mjs'
 import { closePanels, selectCamera } from './menu.mjs'
 import { checkShifts, checkTallShifts, watchShifts } from './shift.mjs'
 import { checkLibrary } from './library.mjs'
@@ -266,6 +267,8 @@ try {
   await checkTallShifts(browser, origin + '/')
   await checkFullScreen(browser, origin + '/')
   console.log('An agent played the piano through ' + (await checkAgent(browser, origin + '/')))
+  await checkMcp(browser)
+  console.log('An external MCP client played the piano through the WebSocket bridge')
 } finally {
   await browser?.close()
   await server.close()
