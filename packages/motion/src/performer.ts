@@ -119,12 +119,22 @@ const bendHint = new Vector3(0, 1, -1.5)
 const thumbHint = new Vector3(-0.89, 0.82, -0.31)
 const armAxis = new Vector3(0, 0, 1)
 const zero = new Vector3()
+const boneOffset = new Vector3()
+const traceDir = new Vector3()
+const traceUp = new Vector3()
+const reachDelta = new Vector3()
+const finalRot = new Quaternion()
+const finalStep = new Quaternion()
+const finalPath = new Vector3()
+const finalLocal = new Vector3()
+const finalArmDir = new Vector3()
+const rotEuler = new Euler(0, 0, 0, 'YXZ')
 
 function boneMatrix(out: Matrix4, source: Vector3, target: Vector3, q: Quaternion) {
-  const offset = source.clone().applyQuaternion(q)
+  boneOffset.copy(source).applyQuaternion(q)
   out
     .makeRotationFromQuaternion(q)
-    .setPosition(target.x - offset.x, target.y - offset.y, target.z - offset.z)
+    .setPosition(target.x - boneOffset.x, target.y - boneOffset.y, target.z - boneOffset.z)
 }
 
 // The distal joint follows the middle joint. Solve the flexion from the
@@ -303,23 +313,23 @@ class Path {
 // collision with the middle joint when the wrist shifts across the keys.
 function trace(i: number, tip: Tip, points: Vector3[]) {
   const d = digits[i]
-  const dir = tip.pos.clone().sub(points[0])
-  const distance = dir.length()
-  if (distance < 0.001) dir.set(0, -1, 0)
-  else dir.divideScalar(distance)
-  const up = (i === 0 ? thumbHint : bendHint).clone()
+  traceDir.subVectors(tip.pos, points[0])
+  const distance = traceDir.length()
+  if (distance < 0.001) traceDir.set(0, -1, 0)
+  else traceDir.divideScalar(distance)
+  traceUp.copy(i === 0 ? thumbHint : bendHint)
   if (i === 0) {
     const curl = ease((1 - tip.pin) * 3.22)
-    up.y -= curl * 0.39
-    up.z += curl * 0.76
+    traceUp.y -= curl * 0.39
+    traceUp.z += curl * 0.76
   }
-  up.addScaledVector(dir, -up.dot(dir)).normalize()
+  traceUp.addScaledVector(traceDir, -traceUp.dot(traceDir)).normalize()
   const bend = flex(d.length, distance, i === 0)
   for (let j = 0; j < 3; j++) {
     points[j + 1]
       .copy(points[j])
-      .addScaledVector(dir, Math.cos(bend[j]) * d.length[j])
-      .addScaledVector(up, Math.sin(bend[j]) * d.length[j])
+      .addScaledVector(traceDir, Math.cos(bend[j]) * d.length[j])
+      .addScaledVector(traceUp, Math.sin(bend[j]) * d.length[j])
   }
 }
 
@@ -381,8 +391,8 @@ function avoid(tips: Tip[], joints: Vector3[][]) {
   }
 }
 
-function rotation(w: Guide) {
-  return new Quaternion().setFromEuler(new Euler(w.pitch, w.yaw, w.roll, 'YXZ'))
+function rotation(w: Guide, out = new Quaternion()) {
+  return out.setFromEuler(rotEuler.set(w.pitch, w.yaw, w.roll, 'YXZ'))
 }
 
 function reach(origin: Vector3, roots: Vector3[], tips: Tip[]) {
@@ -392,19 +402,19 @@ function reach(origin: Vector3, roots: Vector3[], tips: Tip[]) {
       const i = round % 2 === 0 ? j : 4 - j
       const tip = tips[i]
       if (tip.pin < 0.45 || (round > 3 && !tip.touch)) continue
-      const v = tip.pos.clone().sub(roots[i]).sub(origin)
-      const n = v.length()
+      reachDelta.subVectors(tip.pos, roots[i]).sub(origin)
+      const n = reachDelta.length()
       const d = digits[i].reach
       if (n < 0.01) continue
       const near = i === 0 ? 0.684 : 0.49
       const over = n - limit(n, d * near, d * 0.993)
       if (Math.abs(over) > 0.0) {
         if (over < 0) {
-          v.y *= 0.35
+          reachDelta.y *= 0.35
           // Never push a cramped wrist deeper into the keyboard (-Z); back it out (+Z) instead.
-          if (v.z > 0) v.z = -v.z * 0.5
+          if (reachDelta.z > 0) reachDelta.z = -reachDelta.z * 0.5
         }
-        origin.addScaledVector(v, (tip.pin ** 8 * over) / n)
+        origin.addScaledVector(reachDelta, (tip.pin ** 8 * over) / n)
         origin.y = Math.max(origin.y, 33.2)
       }
     }
@@ -692,7 +702,7 @@ export class HandPose {
   readonly armRotation = new Quaternion()
 
   prepare(t: number, part: Part, wrist: Guide, path: Targets) {
-    const q = this.rot.copy(rotation(wrist))
+    const q = rotation(wrist, this.rot)
     const origin = this.origin.copy(path.origin)
     const tips = (this.tips = digits.map((_, i) => goal(t, part, i, wrist, q)))
     const roots = digits.map((d) => d.joints[0].clone().applyQuaternion(q))
@@ -731,13 +741,12 @@ export class HandPose {
       const count = weight > 0 ? 3 : 1
       for (let pass = 0; pass < count; pass++) {
         trace(i, tip, points)
-        const rot = q.clone()
-        const path = new Vector3()
+        finalRot.copy(q)
         for (let j = 0; j < 3; j++) {
-          path.subVectors(points[j + 1], points[j]).normalize()
-          const local = d.dirs[j].clone().applyQuaternion(rot)
-          rot.premultiply(new Quaternion().setFromUnitVectors(local, path)).normalize()
-          boneMatrix(this.bones[1 + i * 3 + j], d.joints[j], points[j], rot)
+          finalPath.subVectors(points[j + 1], points[j]).normalize()
+          finalLocal.copy(d.dirs[j]).applyQuaternion(finalRot)
+          finalRot.premultiply(finalStep.setFromUnitVectors(finalLocal, finalPath)).normalize()
+          boneMatrix(this.bones[1 + i * 3 + j], d.joints[j], points[j], finalRot)
         }
         if (pass < count - 1) {
           const height = support(i, this.bones[i * 3 + 3], tip.event!, t)
@@ -764,8 +773,8 @@ export class HandPose {
       origin.z +
         Math.sqrt(Math.max(8600, 266 ** 2 - (origin.x - elbowX) ** 2 - (origin.y - elbowY) ** 2)),
     )
-    const z = this.elbow.clone().sub(origin).normalize()
-    this.armRotation.setFromUnitVectors(armAxis, z)
+    finalArmDir.subVectors(this.elbow, origin).normalize()
+    this.armRotation.setFromUnitVectors(armAxis, finalArmDir)
     boneMatrix(this.bones[16], zero, origin, this.armRotation)
   }
 
@@ -801,13 +810,53 @@ export interface PoseSnapshot {
   right: HandSnapshot
 }
 
-function captureHand(hand: HandPose): HandSnapshot {
+function createHandSnapshot(): HandSnapshot {
   return {
-    origin: hand.origin.clone(),
-    elbow: hand.elbow.clone(),
-    rot: hand.rot.clone(),
-    boneRots: hand.bones.map((bone) => new Quaternion().setFromRotationMatrix(bone)),
+    origin: new Vector3(),
+    elbow: new Vector3(),
+    rot: new Quaternion(),
+    boneRots: Array.from({ length: 17 }, () => new Quaternion()),
   }
+}
+
+export function createPoseSnapshot(): PoseSnapshot {
+  return {
+    lean: 0,
+    left: createHandSnapshot(),
+    right: createHandSnapshot(),
+  }
+}
+
+function captureHandInto(hand: HandPose, target: HandSnapshot) {
+  target.origin.copy(hand.origin)
+  target.elbow.copy(hand.elbow)
+  target.rot.copy(hand.rot)
+  for (let i = 0; i < hand.bones.length; i++) {
+    target.boneRots[i].setFromRotationMatrix(hand.bones[i])
+  }
+}
+
+function copyHandSnapshot(source: HandSnapshot, target: HandSnapshot) {
+  target.origin.copy(source.origin)
+  target.elbow.copy(source.elbow)
+  target.rot.copy(source.rot)
+  for (let i = 0; i < source.boneRots.length; i++) {
+    target.boneRots[i].copy(source.boneRots[i])
+  }
+}
+
+export function clonePoseSnapshot(source: PoseSnapshot): PoseSnapshot {
+  const copy = createPoseSnapshot()
+  copy.lean = source.lean
+  copyHandSnapshot(source.left, copy.left)
+  copyHandSnapshot(source.right, copy.right)
+  return copy
+}
+
+function captureHand(hand: HandPose): HandSnapshot {
+  const snapshot = createHandSnapshot()
+  captureHandInto(hand, snapshot)
+  return snapshot
 }
 
 const blendQuat = new Quaternion()
@@ -950,6 +999,11 @@ export class Performer {
       left: captureHand(this.left),
       right: captureHand(this.right),
     }
+  }
+  captureInto(target: PoseSnapshot) {
+    target.lean = this.lean
+    captureHandInto(this.left, target.left)
+    captureHandInto(this.right, target.right)
   }
   blendFrom(from: PoseSnapshot, alpha: number) {
     if (alpha >= 1) return
