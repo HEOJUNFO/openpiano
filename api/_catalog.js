@@ -116,6 +116,27 @@ export const PLAYER_TOOLS = [
     description: 'Search the 332-piece built-in classical piano library by composer or title.',
   },
   {
+    name: 'get_piece',
+    transport: ['remote-mcp'],
+    readOnly: true,
+    description:
+      'Retrieve full metadata, duration, direct MIDI URL, and CC BY-SA 3.0 DE attribution for one piece by catalog ID (001-332).',
+  },
+  {
+    name: 'list_composers',
+    transport: ['remote-mcp'],
+    readOnly: true,
+    description:
+      'List all 25 classical composers in the built-in OpenPiano repertoire with piece counts and total duration.',
+  },
+  {
+    name: 'list_player_tools',
+    transport: ['remote-mcp'],
+    readOnly: true,
+    description:
+      'List all interactive WebMCP, local MCP, and remote MCP piano tools and their transport endpoints.',
+  },
+  {
     name: 'play_piece',
     transport: ['webmcp', 'local-mcp'],
     readOnly: false,

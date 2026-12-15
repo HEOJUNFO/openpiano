@@ -7,8 +7,11 @@ import {
   searchCatalog,
   toPublicPiece,
 } from './_catalog.js'
+import { applyRateLimit } from './_rate-limit.js'
 
 const PROTOCOL_VERSION = '2025-03-26'
+const MAX_BODY_BYTES = 256_000
+const MAX_BATCH_SIZE = 20
 
 const REMOTE_TOOLS = [
   {
@@ -70,7 +73,7 @@ const REMOTE_TOOLS = [
   {
     name: 'list_player_tools',
     description:
-      'List all eight live interactive WebMCP and local MCP piano performance tools (play_notes, play_chord, play_music, find_pieces, play_piece, control_playback, configure_player, get_player_state).',
+      'List all interactive WebMCP, local MCP, and remote MCP piano tools (play_notes, play_chord, play_music, find_pieces, play_piece, control_playback, configure_player, get_player_state).',
     inputSchema: {
       type: 'object',
       properties: {},
@@ -83,9 +86,9 @@ const REMOTE_TOOLS = [
 const RESOURCES = [
   {
     uri: 'openpiano://library',
-    name: 'OpenPiano Classical Library (332 works)',
+    name: 'OpenPiano Classical Library Summary (332 works)',
     description:
-      'Complete JSON catalog of all 332 built-in classical piano pieces with direct MIDI URLs.',
+      'Composer counts and catalog summary for OpenPiano’s 332 built-in classical piano pieces (use find_pieces or /api/v1/pieces to query individual works).',
     mimeType: 'application/json',
   },
   {
@@ -103,11 +106,15 @@ const PROMPTS = [
       'Build a two-hand pianistic chord progression ready for OpenPiano WebMCP or local MCP.',
     arguments: [
       {
-        name: 'mood',
-        description: 'Musical mood or genre, e.g. "warm jazz ballad"',
+        name: 'progression',
+        description: 'Chord symbols or mood, e.g. "ii-V-I in C major" or "Dm7 G7 Cmaj7"',
         required: false,
       },
-      { name: 'key', description: 'Musical key, e.g. "C major" or "D minor"', required: false },
+      {
+        name: 'style',
+        description: 'Voicing style: block, arpeggio, or broken',
+        required: false,
+      },
     ],
   },
   {
@@ -116,8 +123,8 @@ const PROMPTS = [
       'Compose a short two-hand solo piano piece in ABC 2.1 notation for OpenPiano play_music.',
     arguments: [
       {
-        name: 'style',
-        description: 'Style or character, e.g. "nocturne" or "waltz"',
+        name: 'mood',
+        description: 'Style, key, or mood, e.g. "nocturne in F minor" or "waltz"',
         required: false,
       },
       { name: 'bars', description: 'Approximate number of bars (4-16)', required: false },
@@ -133,16 +140,15 @@ function setCors(res) {
     'Content-Type, Accept, MCP-Protocol-Version, Mcp-Session-Id',
   )
   res.setHeader('MCP-Protocol-Version', PROTOCOL_VERSION)
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
+  res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
 }
 
 function sendJson(res, status, payload) {
   res.statusCode = status
   setCors(res)
   res.setHeader('Content-Type', 'application/json; charset=utf-8')
-  res.setHeader('RateLimit-Policy', '120;w=60')
-  res.setHeader('RateLimit-Limit', '120')
-  res.setHeader('RateLimit-Remaining', '119')
-  res.setHeader('RateLimit-Reset', '60')
   res.setHeader('Cache-Control', 'no-store')
   res.end(JSON.stringify(payload))
 }
@@ -155,27 +161,74 @@ function rpcErr(id, code, message, data) {
   return { jsonrpc: '2.0', id, error: data ? { code, message, data } : { code, message } }
 }
 
+function isPlainObject(value) {
+  return !!value && typeof value === 'object' && !Array.isArray(value)
+}
+
 function readBody(req) {
-  if (req.body && typeof req.body === 'object') return Promise.resolve(req.body)
+  if (req.body !== undefined) {
+    if (typeof req.body === 'string') {
+      if (Buffer.byteLength(req.body, 'utf8') > MAX_BODY_BYTES) {
+        return Promise.reject(new Error('Request payload too large.'))
+      }
+      if (!req.body.trim()) return Promise.resolve(null)
+      try {
+        return Promise.resolve(JSON.parse(req.body))
+      } catch {
+        return Promise.reject(new Error('Invalid JSON body.'))
+      }
+    }
+    if (Buffer.isBuffer(req.body)) {
+      if (req.body.length > MAX_BODY_BYTES) {
+        return Promise.reject(new Error('Request payload too large.'))
+      }
+      const text = req.body.toString('utf8').trim()
+      if (!text) return Promise.resolve(null)
+      try {
+        return Promise.resolve(JSON.parse(text))
+      } catch {
+        return Promise.reject(new Error('Invalid JSON body.'))
+      }
+    }
+    if (typeof req.body === 'object') return Promise.resolve(req.body)
+  }
   return new Promise((resolve, reject) => {
-    let text = ''
+    const chunks = []
+    let bytes = 0
+    let done = false
+    const fail = (err) => {
+      if (done) return
+      done = true
+      reject(err)
+    }
     req.on('data', (chunk) => {
-      text += chunk
-      if (text.length > 256_000) reject(new Error('Request payload too large.'))
+      if (done) return
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk), 'utf8')
+      bytes += buf.length
+      if (bytes > MAX_BODY_BYTES) {
+        req.destroy?.()
+        fail(new Error('Request payload too large.'))
+        return
+      }
+      chunks.push(buf)
     })
     req.on('end', () => {
-      if (!text.trim()) return resolve(null)
+      if (done) return
+      done = true
+      const text = Buffer.concat(chunks).toString('utf8').trim()
+      if (!text) return resolve(null)
       try {
         resolve(JSON.parse(text))
       } catch {
         reject(new Error('Invalid JSON body.'))
       }
     })
-    req.on('error', reject)
+    req.on('error', fail)
   })
 }
 
-function executeTool(name, args = {}) {
+function executeTool(name, rawArgs) {
+  const args = isPlainObject(rawArgs) ? rawArgs : {}
   if (name === 'find_pieces') {
     const limit = Math.max(1, Math.min(50, Number(args.limit ?? 10) || 10))
     const result = searchCatalog({
@@ -242,11 +295,17 @@ function executeTool(name, args = {}) {
 }
 
 function handleRpc(msg) {
-  if (!msg || typeof msg !== 'object' || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') {
+  if (!isPlainObject(msg) || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') {
     return rpcErr(msg?.id ?? null, -32600, 'Invalid JSON-RPC 2.0 request.')
   }
-  const { id, method, params = {} } = msg
-  if (id === undefined && method.startsWith('notifications/')) return null
+  const { id, method } = msg
+  // Per JSON-RPC 2.0 section 4.1, any request omitting `id` is a notification and gets no response.
+  if (id === undefined) return null
+
+  if (msg.params !== undefined && !isPlainObject(msg.params)) {
+    return rpcErr(id, -32602, 'Invalid params: expected a JSON object.')
+  }
+  const params = msg.params ?? {}
 
   switch (method) {
     case 'initialize':
@@ -270,6 +329,12 @@ function handleRpc(msg) {
     case 'tools/list':
       return rpcOk(id, { tools: REMOTE_TOOLS })
     case 'tools/call': {
+      if (typeof params.name !== 'string' || !params.name) {
+        return rpcErr(id, -32602, 'Missing required string parameter `name`.')
+      }
+      if (params.arguments !== undefined && !isPlainObject(params.arguments)) {
+        return rpcErr(id, -32602, 'Invalid `arguments`: expected a JSON object.')
+      }
       const outcome = executeTool(params.name, params.arguments)
       if (!outcome) return rpcErr(id, -32602, `Unknown tool: ${params.name}`)
       return rpcOk(id, outcome)
@@ -278,12 +343,17 @@ function handleRpc(msg) {
       return rpcOk(id, { resources: RESOURCES })
     case 'resources/read': {
       if (params.uri === 'openpiano://library') {
+        const summary = {
+          total_pieces: PIECES.length,
+          composers: COMPOSERS.map((c) => ({ composer: c.name, pieces: c.pieceCount })),
+          catalog_api: 'https://openpiano.net/api/v1/pieces',
+        }
         return rpcOk(id, {
           contents: [
             {
               uri: 'openpiano://library',
               mimeType: 'application/json',
-              text: JSON.stringify(PIECES.map(toPublicPiece)),
+              text: JSON.stringify(summary, null, 2),
             },
           ],
         })
@@ -304,9 +374,10 @@ function handleRpc(msg) {
     case 'prompts/list':
       return rpcOk(id, { prompts: PROMPTS })
     case 'prompts/get': {
+      const promptArgs = isPlainObject(params.arguments) ? params.arguments : {}
       if (params.name === 'play-chord-progression') {
-        const mood = params.arguments?.mood || 'lyrical piano ballad'
-        const key = params.arguments?.key || 'C major'
+        const progression = promptArgs.progression || promptArgs.mood || 'Dm7, G7, Cmaj7'
+        const style = promptArgs.style || 'arpeggio'
         return rpcOk(id, {
           description: 'Generate a piano chord progression for OpenPiano',
           messages: [
@@ -314,15 +385,15 @@ function handleRpc(msg) {
               role: 'user',
               content: {
                 type: 'text',
-                text: `Suggest a 4-chord ${mood} progression in ${key} formatted as a JSON payload for OpenPiano's play_chord tool.`,
+                text: `Suggest or play the chord progression "${progression}" in "${style}" style formatted for OpenPiano's play_chord tool.`,
               },
             },
           ],
         })
       }
       if (params.name === 'compose-piano-piece') {
-        const style = params.arguments?.style || 'waltz'
-        const bars = params.arguments?.bars || '8'
+        const mood = promptArgs.mood || promptArgs.style || 'gentle evening waltz in C major'
+        const bars = promptArgs.bars || '8'
         return rpcOk(id, {
           description: 'Compose a two-hand ABC notation piece for OpenPiano',
           messages: [
@@ -330,7 +401,7 @@ function handleRpc(msg) {
               role: 'user',
               content: {
                 type: 'text',
-                text: `Compose a ${bars}-bar ${style} for solo piano in ABC 2.1 notation with V:1 (treble) and V:2 clef=bass (left hand) for OpenPiano's play_music tool.`,
+                text: `Compose a ${bars}-bar piece (${mood}) for solo piano in ABC 2.1 notation with V:1 (treble) and V:2 clef=bass (left hand) for OpenPiano's play_music tool.`,
               },
             },
           ],
@@ -348,6 +419,18 @@ export default async function handler(req, res) {
     res.statusCode = 204
     setCors(res)
     res.end()
+    return
+  }
+
+  const rate = applyRateLimit(req, res)
+  if (!rate.allowed) {
+    sendJson(res, 429, {
+      error: {
+        code: 'RATE_LIMITED',
+        message: 'Too many requests. Wait before retrying.',
+        hint: `Retry after ${rate.resetSeconds} seconds.`,
+      },
+    })
     return
   }
 
@@ -381,6 +464,18 @@ export default async function handler(req, res) {
   try {
     const body = await readBody(req)
     if (Array.isArray(body)) {
+      if (body.length === 0) {
+        sendJson(res, 400, rpcErr(null, -32600, 'Invalid Request: batch array must not be empty.'))
+        return
+      }
+      if (body.length > MAX_BATCH_SIZE) {
+        sendJson(
+          res,
+          400,
+          rpcErr(null, -32600, `Batch size exceeds maximum of ${MAX_BATCH_SIZE} requests.`),
+        )
+        return
+      }
       const responses = body.map(handleRpc).filter(Boolean)
       if (!responses.length) {
         res.statusCode = 202
@@ -400,6 +495,8 @@ export default async function handler(req, res) {
     }
     sendJson(res, 200, response)
   } catch (err) {
-    sendJson(res, 400, rpcErr(null, -32700, err instanceof Error ? err.message : 'Parse error'))
+    const message = err instanceof Error ? err.message : 'Parse error'
+    const status = message === 'Request payload too large.' ? 413 : 400
+    sendJson(res, status, rpcErr(null, -32700, message))
   }
 }

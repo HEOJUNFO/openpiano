@@ -5,6 +5,17 @@
   "outputDirectory": "dist",
   "routes": [
     {
+      "src": "^/.*$",
+      "headers": {
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "strict-origin-when-cross-origin",
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+        "X-Frame-Options": "DENY",
+        "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' ws://127.0.0.1:* ws://localhost:* ws://[::1]:*; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+      },
+      "continue": true
+    },
+    {
       "src": "^/api/v1(?:/(.*))?$",
       "dest": "/api/v1?route=$1"
     },
@@ -13,7 +24,7 @@
       "dest": "/api/mcp"
     },
     {
-      "src": "^/(assets|music|stage)/.*$",
+      "src": "^/(assets/.*|music/grand/.*\\.flac|music/classics/.*\\.mid|stage/.*\\.(webp|dat))$",
       "headers": {
         "Cache-Control": "public, max-age=31536000, immutable"
       },
@@ -58,8 +69,6 @@
       "src": "^/$",
       "headers": {
         "Vary": "Accept",
-        "X-Content-Type-Options": "nosniff",
-        "Referrer-Policy": "strict-origin-when-cross-origin",
         "Link": "</index.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\", </openapi.json>; rel=\"service-desc\"; type=\"application/json\", </sitemap.xml>; rel=\"sitemap\"; type=\"application/xml\", </.well-known/agent-card.json>; rel=\"service-meta\"; type=\"application/json\", </.well-known/mcp.json>; rel=\"service-desc\"; type=\"application/json\", </.well-known/api-catalog>; rel=\"api-catalog\"; type=\"application/linkset+json\""
       },
       "continue": true
@@ -67,9 +76,7 @@
     {
       "src": "^/(about|docs|contact|privacy)/?$",
       "headers": {
-        "Vary": "Accept",
-        "X-Content-Type-Options": "nosniff",
-        "Referrer-Policy": "strict-origin-when-cross-origin"
+        "Vary": "Accept"
       },
       "continue": true
     },

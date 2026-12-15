@@ -228,7 +228,12 @@
           "composers": { "type": "integer", "example": 25 },
           "audio": { "type": "string" },
           "mcpEndpoint": { "type": "string", "format": "uri" },
-          "openapi": { "type": "string", "format": "uri" }
+          "openapi": { "type": "string", "format": "uri" },
+          "capabilities": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Supported API and agent protocol capabilities (included unless capabilities=false)."
+          }
         }
       },
       "Piece": {

@@ -6,24 +6,34 @@ import {
   searchCatalog,
   toPublicPiece,
 } from './_catalog.js'
+import { applyRateLimit } from './_rate-limit.js'
 
-function sendJson(res, status, payload, cache = 'public, max-age=300') {
-  res.statusCode = status
+function setCommonHeaders(res, cache = 'public, max-age=300') {
   res.setHeader('Content-Type', 'application/json; charset=utf-8')
   res.setHeader('Access-Control-Allow-Origin', '*')
-  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS')
+  res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS')
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Accept')
   res.setHeader('API-Version', '1.0.0')
-  res.setHeader('RateLimit-Policy', '120;w=60')
-  res.setHeader('RateLimit-Limit', '120')
-  res.setHeader('RateLimit-Remaining', '119')
-  res.setHeader('RateLimit-Reset', '60')
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
+  res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
   res.setHeader('Cache-Control', cache)
-  res.end(JSON.stringify(payload))
 }
 
-function sendError(res, status, code, message, hint) {
+function sendJson(req, res, status, payload, cache = 'public, max-age=300') {
+  res.statusCode = status
+  setCommonHeaders(res, cache)
+  const body = JSON.stringify(payload)
+  if (req.method === 'HEAD') {
+    res.end()
+    return
+  }
+  res.end(body)
+}
+
+function sendError(req, res, status, code, message, hint) {
   sendJson(
+    req,
     res,
     status,
     {
@@ -43,15 +53,29 @@ export default function handler(req, res) {
   if (req.method === 'OPTIONS') {
     res.statusCode = 204
     res.setHeader('Access-Control-Allow-Origin', '*')
-    res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS')
+    res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS')
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Accept')
     res.end()
+    return
+  }
+
+  const rate = applyRateLimit(req, res)
+  if (!rate.allowed) {
+    sendError(
+      req,
+      res,
+      429,
+      'RATE_LIMITED',
+      'Too many requests. Wait before retrying.',
+      `Retry after ${rate.resetSeconds} seconds (limit: ${rate.limit} requests per 60 seconds).`,
+    )
     return
   }
 
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.setHeader('Allow', 'GET, HEAD, OPTIONS')
     sendError(
+      req,
       res,
       405,
       'METHOD_NOT_ALLOWED',
@@ -67,7 +91,7 @@ export default function handler(req, res) {
 
   if (route === '' || route === 'health') {
     const includeCapabilities = url.searchParams.get('capabilities') !== 'false'
-    sendJson(res, 200, {
+    sendJson(req, res, 200, {
       status: 'ok',
       service: 'openpiano',
       version: '1.0.0',
@@ -93,6 +117,7 @@ export default function handler(req, res) {
 
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
       sendError(
+        req,
         res,
         400,
         'INVALID_LIMIT',
@@ -103,6 +128,7 @@ export default function handler(req, res) {
     }
     if (!Number.isInteger(offset) || offset < 0) {
       sendError(
+        req,
         res,
         400,
         'INVALID_OFFSET',
@@ -112,15 +138,29 @@ export default function handler(req, res) {
       return
     }
 
-    sendJson(res, 200, searchCatalog({ q, composer, limit, offset }))
+    sendJson(req, res, 200, searchCatalog({ q, composer, limit, offset }))
     return
   }
 
   if (route.startsWith('pieces/')) {
-    const id = decodeURIComponent(route.slice('pieces/'.length))
+    let id
+    try {
+      id = decodeURIComponent(route.slice('pieces/'.length))
+    } catch {
+      sendError(
+        req,
+        res,
+        400,
+        'INVALID_ENCODING',
+        'Piece ID contains malformed percent-encoding.',
+        'Pass a three-digit piece ID from 001 to 332, for example GET /api/v1/pieces/041.',
+      )
+      return
+    }
     const piece = findPieceById(id)
     if (!piece) {
       sendError(
+        req,
         res,
         404,
         'PIECE_NOT_FOUND',
@@ -129,7 +169,7 @@ export default function handler(req, res) {
       )
       return
     }
-    sendJson(res, 200, toPublicPiece(piece))
+    sendJson(req, res, 200, toPublicPiece(piece))
     return
   }
 
@@ -137,6 +177,7 @@ export default function handler(req, res) {
     const sort = url.searchParams.get('sort') ?? 'name'
     if (sort !== 'name' && sort !== 'pieces') {
       sendError(
+        req,
         res,
         400,
         'INVALID_SORT',
@@ -149,7 +190,7 @@ export default function handler(req, res) {
       sort === 'pieces'
         ? [...COMPOSERS].sort((a, b) => b.pieceCount - a.pieceCount || a.name.localeCompare(b.name))
         : COMPOSERS
-    sendJson(res, 200, {
+    sendJson(req, res, 200, {
       total: list.length,
       composers: list,
     })
@@ -160,6 +201,7 @@ export default function handler(req, res) {
     const transport = url.searchParams.get('transport') ?? ''
     if (transport && !['webmcp', 'local-mcp', 'remote-mcp'].includes(transport)) {
       sendError(
+        req,
         res,
         400,
         'INVALID_TRANSPORT',
@@ -171,7 +213,7 @@ export default function handler(req, res) {
     const filtered = transport
       ? PLAYER_TOOLS.filter((t) => t.transport.includes(transport))
       : PLAYER_TOOLS
-    sendJson(res, 200, {
+    sendJson(req, res, 200, {
       total: filtered.length,
       webmcpUrl: 'https://openpiano.net/',
       mcpEndpoint: 'https://openpiano.net/mcp',
@@ -181,6 +223,7 @@ export default function handler(req, res) {
   }
 
   sendError(
+    req,
     res,
     404,
     'ENDPOINT_NOT_FOUND',
