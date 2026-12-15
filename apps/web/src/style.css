@@ -348,6 +348,13 @@ header > * {
 .files {
   transition: opacity 0.5s ease-out;
 }
+.header-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--line);
+  margin-inline: 2px;
+  flex: none;
+}
 /*
  * The header buttons: open a file, export a video, open About, and visit GitHub. Each button of
  * the controls is a ghost button: a thin outline and no fill.
@@ -383,7 +390,7 @@ a.pill:hover {
   background: #fff0d614;
   color: var(--amber);
 }
-/* The player bar is one row: playback, title, timeline, then the tools. */
+/* Two-tier cinema player bar: full-width timeline above, grouped controls below. */
 .transport {
   bottom: 0;
   /* The panels of the bar open above the header. */
@@ -391,34 +398,49 @@ a.pill:hover {
   /* The width of the bar decides which parts fold away. See the container rules below. */
   container: bar / inline-size;
   display: flex;
-  align-items: center;
-  gap: clamp(12px, 1.5vw, 26px);
-  padding-top: 56px;
-  padding-bottom: max(clamp(16px, 3vh, 34px), env(safe-area-inset-bottom));
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 44px;
+  padding-bottom: max(clamp(14px, 2.4vh, 26px), env(safe-area-inset-bottom));
   pointer-events: none;
 }
 .cinema .transport {
   left: var(--cinema-x);
   right: var(--cinema-x);
   transform: translateY(calc(var(--cinema-y) * -1));
-  padding-top: 32px;
-  padding-bottom: max(16px, calc(env(safe-area-inset-bottom) - var(--cinema-y)));
+  gap: 8px;
+  padding-top: 22px;
+  padding-bottom: max(12px, calc(env(safe-area-inset-bottom) - var(--cinema-y)));
 }
 .cinema #library {
-  height: min(560px, calc(100dvh - 2 * var(--cinema-y) - 144px));
+  height: min(560px, calc(100dvh - 2 * var(--cinema-y) - 172px));
 }
 .cinema .pop.up {
-  max-height: calc(100dvh - 2 * var(--cinema-y) - 116px);
+  max-height: calc(100dvh - 2 * var(--cinema-y) - 144px);
 }
 .transport > * {
   pointer-events: auto;
 }
 .timeline {
-  flex: 1 1 260px;
-  min-width: 0;
+  width: 100%;
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
+}
+.controls {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.deck {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 time {
   font: 400 15px/1 var(--serif);
@@ -516,16 +538,27 @@ time {
 }
 .playback,
 .tools,
+.tool-group,
 .sound {
   flex: none;
   display: flex;
   align-items: center;
 }
 .playback {
-  gap: 14px;
+  gap: 8px;
 }
 .tools {
-  gap: 8px;
+  gap: 6px;
+}
+.tool-group {
+  gap: 6px;
+}
+.tool-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--line);
+  margin-inline: 6px;
+  flex: none;
 }
 .sound {
   gap: 4px;
@@ -592,8 +625,8 @@ time {
   fill: currentColor;
 }
 #play {
-  width: 52px;
-  height: 52px;
+  width: 46px;
+  height: 46px;
   border-radius: 50%;
   border: 1.5px solid var(--amber);
   color: var(--amber);
@@ -611,7 +644,7 @@ time {
 }
 #volume {
   margin: 0;
-  width: clamp(72px, 7cqw, 112px);
+  width: clamp(64px, 6.5cqw, 96px);
   height: 28px;
   appearance: none;
   background: transparent;
@@ -667,8 +700,8 @@ time {
     0 0 14px #e5c39388;
 }
 #full {
-  margin-left: 4px;
-  margin-right: -10px;
+  margin-left: 2px;
+  margin-right: -8px;
 }
 #play .lucide-pause,
 .playing #play .lucide-play,
@@ -687,7 +720,7 @@ time {
 .chooser {
   flex: 0 1 auto;
   min-width: 84px;
-  max-width: min(22cqw, 330px);
+  max-width: min(38cqw, 440px);
 }
 .piece {
   flex-direction: column;
@@ -947,12 +980,12 @@ dialog[open] {
   text-transform: uppercase;
   color: var(--text);
 }
-/* A panel of the bar opens above its button. */
+/* A panel of the bar opens cleanly above the full-width timeline. */
 .pop.up {
   top: auto;
-  bottom: calc(100% + 18px);
+  bottom: calc(100% + 44px);
   right: -8px;
-  max-height: calc(100dvh - 150px);
+  max-height: calc(100dvh - 178px);
   padding: 14px 12px 10px;
 }
 #speeds {
@@ -1078,13 +1111,13 @@ dialog[open] {
   max-width: 90vw;
 }
 #notice {
-  bottom: clamp(104px, 14dvh, 150px);
+  bottom: clamp(122px, 16dvh, 158px);
   border-radius: 12px;
   text-align: center;
   line-height: 1.5;
 }
 .cinema #notice {
-  bottom: 84px;
+  bottom: 108px;
   transform: translate(-50%, calc(var(--cinema-y) * -1));
 }
 .cinema-animating #notice {
@@ -1505,59 +1538,48 @@ progress::-moz-progress-bar {
   cursor: none;
 }
 /*
- * The bar is short in a narrow window. The rules below use the width of the bar without its
- * side margins. First the volume slider folds away. It opens when the pointer is on the button.
+ * The bar adapts progressively as its width shrinks. First the volume slider folds into the mute
+ * button (reopening on hover or keyboard focus), then the camera label hides, then Cinematic folds.
  */
-@container bar (max-width: 1100px) {
+@container bar (max-width: 880px) {
   .sound #volume {
     width: 0;
     opacity: 0;
   }
   .sound:hover #volume,
   :root[data-focus='keyboard'] .sound:focus-within #volume {
-    width: 84px;
+    width: 76px;
     opacity: 1;
   }
 }
-/* Then the camera button shows only its icon. */
-@container bar (max-width: 1000px) {
+@container bar (max-width: 700px) {
+  .deck {
+    gap: 12px;
+  }
+  .playback {
+    gap: 4px;
+  }
+  .tool-sep {
+    margin-inline: 3px;
+  }
   #angleName {
     display: none;
   }
   #camera {
-    min-width: 40px;
+    min-width: 38px;
     padding-inline: 0;
     border-color: transparent;
   }
 }
-/* Then the groups come nearer. */
-@container bar (max-width: 900px) {
-  .timeline {
-    gap: 10px;
-  }
-  .playback {
-    gap: 8px;
-  }
-  .tools {
-    gap: 4px;
-  }
-}
-/* A short bar shows the times only above the pointer on the timeline. */
-@container bar (max-width: 780px) {
-  .timeline time {
-    display: none;
-  }
-}
-/* The shortest bar has no button for the wide frame. The key W stays. */
-@container bar (max-width: 600px) {
+@container bar (max-width: 580px) {
   #frame {
     display: none;
   }
 }
 @media (max-width: 760px) {
   .transport {
-    gap: 10px;
-    padding-top: 44px;
+    gap: 8px;
+    padding-top: 32px;
   }
 }
 @media (max-width: 600px) {
@@ -1578,6 +1600,9 @@ progress::-moz-progress-bar {
   /* A narrow window shows only the icons of the header buttons. A finger needs a larger target. */
   .files {
     gap: 6px;
+  }
+  .header-sep {
+    display: none;
   }
   .pill span {
     display: none;
@@ -1672,9 +1697,14 @@ progress::-moz-progress-bar {
   #player .transport,
   #player.cinema .transport {
     flex-direction: column;
+    align-items: center;
     gap: var(--space);
     padding-top: 0;
     padding-bottom: max(21px, env(safe-area-inset-bottom));
+  }
+  #player .controls,
+  #player .deck {
+    display: contents;
   }
   /* The list of pieces uses the width of the bar and covers the controls. */
   #player .chooser {
@@ -1756,9 +1786,21 @@ progress::-moz-progress-bar {
     order: 2;
     position: relative;
     width: min(100%, 580px);
-    gap: 8px;
+    justify-content: space-between;
+    gap: 6px;
     padding-top: clamp(7px, 1.55dvh, 18px);
     border-top: 1px solid var(--line);
+  }
+  #player .tool-group {
+    gap: 6px;
+  }
+  #player .tool-audio {
+    flex: 1;
+    min-width: 0;
+  }
+  #player .tool-sep {
+    margin-inline: 2px;
+    height: 14px;
   }
   /* The panels use the width of the tools row, so that they stay in the window. */
   #player .tools .select {
@@ -1780,11 +1822,11 @@ progress::-moz-progress-bar {
     flex: 1;
     min-width: 0;
     width: auto;
-    max-width: 200px;
+    max-width: 160px;
     opacity: 1;
   }
   #player #full {
-    margin: 0 0 0 auto;
+    margin: 0;
   }
   #player #notice,
   #player.cinema #notice {
@@ -1846,6 +1888,7 @@ progress::-moz-progress-bar {
   #player .tools {
     justify-content: space-between;
   }
+  #player .tool-audio,
   #player .sound {
     flex: none;
   }
@@ -1859,7 +1902,13 @@ progress::-moz-progress-bar {
 /* A narrow phone has no space for the frame button. */
 @media (orientation: portrait) and (max-width: 380px) and (min-height: 541px) {
   #player .tools {
-    gap: 4px;
+    gap: 2px;
+  }
+  #player .tool-group {
+    gap: 2px;
+  }
+  #player .tool-sep {
+    margin-inline: 0;
   }
   #player #frame {
     display: none;
@@ -1904,12 +1953,13 @@ progress::-moz-progress-bar {
     max-height: calc(100dvh - 60px);
   }
   .pop.up {
-    bottom: calc(100% + 8px);
-    max-height: calc(100dvh - 64px);
+    bottom: calc(100% + 32px);
+    max-height: calc(100dvh - 88px);
   }
   .transport,
   .cinema .transport {
-    padding-block: 26px max(7px, env(safe-area-inset-bottom));
+    gap: 4px;
+    padding-block: 14px max(7px, env(safe-area-inset-bottom));
   }
   .piece {
     font-size: 17px;
@@ -1921,7 +1971,7 @@ progress::-moz-progress-bar {
   }
   /* The list stays below the header buttons. */
   #library {
-    height: calc(100dvh - 106px);
+    height: calc(100dvh - 122px);
   }
   .find {
     margin-top: 2px;
@@ -1957,7 +2007,7 @@ progress::-moz-progress-bar {
   }
   #notice,
   .cinema #notice {
-    bottom: 68px;
+    bottom: 88px;
     width: max-content;
   }
 }
@@ -2036,6 +2086,9 @@ progress::-moz-progress-bar {
 }
 .agent .tools {
   margin-left: auto;
+}
+.agent .pop.up {
+  bottom: calc(100% + 16px);
 }
 .agent .chooser {
   max-width: min(46cqw, 520px);

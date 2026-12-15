@@ -85,6 +85,7 @@ async function check(page, origin) {
   await checkShifts(page)
   // The piece does not start to play.
   assert.equal(await page.getAttribute('#play', 'aria-label'), 'Play')
+  assert.equal((await page.textContent('#angleName')).trim(), 'Auto')
   assert.equal(await page.inputValue('#seek'), '0')
   assert.match(await page.textContent('#caption'), /^Ludwig van Beethoven · 2:47 · /)
   assert.equal(await page.textContent('#credit'), 'MIDI by Bernd Krueger · CC BY-SA 3.0 DE')

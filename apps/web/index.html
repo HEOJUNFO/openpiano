@@ -169,7 +169,7 @@
               "Biomechanical two-hand fingering solver and smooth inverse-kinematics hand animation",
               "332 built-in classical piano pieces from 25 composers with open CC BY-SA 3.0 DE attribution",
               "Lossless 48 kHz 16-bit stereo Accurate-Salamander Grand Piano V6.3 audio across 16 velocity layers",
-              "Six cinematic camera angles plus automatic music-aware Film director mode",
+              "Six cinematic camera angles plus automatic music-aware Auto camera mode",
               "100% local MIDI file loading (format 0 and 1) with zero server uploads",
               "Client-side 720p, 1080p, and 4K MP4/WebM video export with motion blur via WebCodecs",
               "Eight native WebMCP and Model Context Protocol (MCP) tools for AI agents to play notes, chords, ABC notation, and MIDI"
@@ -259,7 +259,7 @@
         <ul>
           <li>
             <strong>Photorealistic open-front upright piano:</strong> Six studio-lit camera angles
-            (Treble, Bass, Key level, Action, Overhead, and First person) plus an automatic Film
+            (Treble, Bass, Key level, Action, Overhead, and First person) plus an Auto camera
             director that cuts with the phrasing, pitch range, and rests of the music.
           </li>
           <li>
@@ -363,6 +363,7 @@
           <button class="pill" id="export" aria-label="Export video" title="Export video" disabled>
             <i data-lucide="clapperboard"></i><span>Export video</span>
           </button>
+          <span class="header-sep" aria-hidden="true"></span>
           <button class="pill" id="about" aria-label="About" title="About OpenPiano">
             <i data-lucide="info"></i><span>About</span>
           </button>
@@ -400,45 +401,6 @@
       </header>
 
       <div class="transport chrome">
-        <div class="playback">
-          <button id="previous" aria-label="Previous piece" title="Previous piece (P)">
-            <i data-lucide="skip-back"></i>
-          </button>
-          <button id="play" aria-label="Play" title="Play (Space)" disabled>
-            <i data-lucide="play"></i><i data-lucide="pause"></i>
-          </button>
-          <button id="next" aria-label="Next piece" title="Next piece (N)">
-            <i data-lucide="skip-forward"></i>
-          </button>
-        </div>
-        <div class="select chooser">
-          <button
-            class="piece"
-            id="score"
-            aria-controls="library"
-            aria-expanded="false"
-            title="Choose a piece (L)"
-          >
-            <span class="name"><span id="title"></span><i data-lucide="chevrons-up-down"></i></span>
-            <span id="composer" hidden></span>
-          </button>
-          <div class="pop up" id="library" role="group" aria-label="Pieces" hidden>
-            <label class="find">
-              <i data-lucide="search"></i>
-              <input
-                id="find"
-                type="search"
-                placeholder="Find a composer or a piece"
-                aria-label="Find a composer or a piece"
-                autocomplete="off"
-                spellcheck="false"
-              />
-              <span id="count" aria-live="polite"></span>
-            </label>
-            <div id="pieces"></div>
-            <p id="none" role="status" aria-live="polite" hidden>No piece matches.</p>
-          </div>
-        </div>
         <div class="timeline">
           <time id="elapsed">0:00</time>
           <div class="track">
@@ -456,46 +418,104 @@
           </div>
           <time id="total">0:00</time>
         </div>
-        <div class="tools">
-          <div class="select speed-select">
-            <button class="chip" id="speed" aria-controls="speeds" aria-expanded="false">
-              <span id="rateName">1×</span>
-            </button>
-            <div class="pop up" id="speeds" role="group" aria-labelledby="rateTitle" hidden>
-              <h3 id="rateTitle">Speed</h3>
-              <div id="rates" class="segments" role="radiogroup" aria-labelledby="rateTitle"></div>
+        <div class="controls">
+          <div class="deck">
+            <div class="playback">
+              <button id="previous" aria-label="Previous piece" title="Previous piece (P)">
+                <i data-lucide="skip-back"></i>
+              </button>
+              <button id="play" aria-label="Play" title="Play (Space)" disabled>
+                <i data-lucide="play"></i><i data-lucide="pause"></i>
+              </button>
+              <button id="next" aria-label="Next piece" title="Next piece (N)">
+                <i data-lucide="skip-forward"></i>
+              </button>
+            </div>
+            <div class="select chooser">
+              <button
+                class="piece"
+                id="score"
+                aria-controls="library"
+                aria-expanded="false"
+                title="Choose a piece (L)"
+              >
+                <span class="name"
+                  ><span id="title"></span><i data-lucide="chevrons-up-down"></i
+                ></span>
+                <span id="composer" hidden></span>
+              </button>
+              <div class="pop up" id="library" role="group" aria-label="Pieces" hidden>
+                <label class="find">
+                  <i data-lucide="search"></i>
+                  <input
+                    id="find"
+                    type="search"
+                    placeholder="Find a composer or a piece"
+                    aria-label="Find a composer or a piece"
+                    autocomplete="off"
+                    spellcheck="false"
+                  />
+                  <span id="count" aria-live="polite"></span>
+                </label>
+                <div id="pieces"></div>
+                <p id="none" role="status" aria-live="polite" hidden>No piece matches.</p>
+              </div>
             </div>
           </div>
-          <div class="select">
-            <button class="chip" id="camera" aria-controls="cameras" aria-expanded="false">
-              <i data-lucide="video"></i><span id="angleName">Film</span>
-            </button>
-            <div class="pop up" id="cameras" role="group" aria-labelledby="angleTitle" hidden>
-              <h3 id="angleTitle">Camera</h3>
-              <div id="angles" role="radiogroup" aria-labelledby="angleTitle"></div>
+          <div class="tools">
+            <div class="tool-group tool-audio">
+              <div class="sound">
+                <button id="mute" aria-label="Mute" title="Mute (M)">
+                  <i data-lucide="volume-2"></i><i data-lucide="volume-x"></i>
+                </button>
+                <input
+                  id="volume"
+                  aria-label="Volume"
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.01"
+                  value="0.85"
+                />
+              </div>
+              <div class="select speed-select">
+                <button class="chip" id="speed" aria-controls="speeds" aria-expanded="false">
+                  <span id="rateName">1×</span>
+                </button>
+                <div class="pop up" id="speeds" role="group" aria-labelledby="rateTitle" hidden>
+                  <h3 id="rateTitle">Speed</h3>
+                  <div
+                    id="rates"
+                    class="segments"
+                    role="radiogroup"
+                    aria-labelledby="rateTitle"
+                  ></div>
+                </div>
+              </div>
+            </div>
+            <span class="tool-sep" aria-hidden="true"></span>
+            <div class="tool-group tool-stage">
+              <div class="select">
+                <button class="chip" id="camera" aria-controls="cameras" aria-expanded="false">
+                  <i data-lucide="video"></i><span id="angleName">Auto</span>
+                </button>
+                <div class="pop up" id="cameras" role="group" aria-labelledby="angleTitle" hidden>
+                  <h3 id="angleTitle">Camera</h3>
+                  <div id="angles" role="radiogroup" aria-labelledby="angleTitle"></div>
+                </div>
+              </div>
+              <button id="hands" aria-label="Hands" aria-pressed="true">
+                <i data-lucide="hand"></i>
+              </button>
+            </div>
+            <span class="tool-sep" aria-hidden="true"></span>
+            <div class="tool-group tool-view">
+              <button class="chip" id="frame" aria-pressed="false">Cinematic</button>
+              <button id="full" aria-label="Full screen" title="Full screen (F)">
+                <i data-lucide="maximize"></i><i data-lucide="minimize"></i>
+              </button>
             </div>
           </div>
-          <button id="hands" aria-label="Hands" aria-pressed="true">
-            <i data-lucide="hand"></i>
-          </button>
-          <div class="sound">
-            <button id="mute" aria-label="Mute" title="Mute (M)">
-              <i data-lucide="volume-2"></i><i data-lucide="volume-x"></i>
-            </button>
-            <input
-              id="volume"
-              aria-label="Volume"
-              type="range"
-              min="0"
-              max="1"
-              step="0.01"
-              value="0.85"
-            />
-          </div>
-          <button class="chip" id="frame" aria-pressed="false">Cinematic</button>
-          <button id="full" aria-label="Full screen" title="Full screen (F)">
-            <i data-lucide="maximize"></i><i data-lucide="minimize"></i>
-          </button>
         </div>
       </div>
 
