@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { OPENPIANO_VERSION } from '../../mcp/src/index'
 import {
   buildAppUrl,
+  buildBrowserLaunchCommand,
   buildStandaloneArgs,
   findChromeBinary,
   parseWindowSize,
@@ -100,6 +103,18 @@ test('findChromeBinary resolves macOS .app bundles, env overrides, and platform 
     '/opt/custom/chrome',
   )
   assert.equal(
+    resolveMacAppBundle('/Applications/Brave Browser.app/', (p) => p === braveMac),
+    braveMac,
+  )
+  assert.ok(
+    findChromeBinary({
+      explicit: 'chrome',
+      platform: 'win32',
+      env: { PATH: '"C:\\Program Files\\Google\\Chrome\\Application"' },
+      checkFile: (p) => p.endsWith('chrome.exe'),
+    })?.endsWith('chrome.exe'),
+  )
+  assert.equal(
     findChromeBinary({
       explicit: '/no/such/browser',
       platform: 'linux',
@@ -108,4 +123,22 @@ test('findChromeBinary resolves macOS .app bundles, env overrides, and platform 
     }),
     null,
   )
+})
+
+test('buildBrowserLaunchCommand avoids cmd.exe injection on Windows and rejects non-HTTP URLs', () => {
+  const url = 'https://openpiano.net/?a=1&mcp=1'
+  assert.deepEqual(buildBrowserLaunchCommand(url, 'win32'), [
+    'rundll32',
+    ['url.dll,FileProtocolHandler', url],
+  ])
+  assert.deepEqual(buildBrowserLaunchCommand(url, 'darwin'), ['open', [url]])
+  assert.deepEqual(buildBrowserLaunchCommand(url, 'linux'), ['xdg-open', [url]])
+  assert.throws(() => buildBrowserLaunchCommand('javascript:alert(1)', 'win32'), /non-HTTP/)
+})
+
+test('CLI package version matches shared OPENPIANO_VERSION', () => {
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
+    version: string
+  }
+  assert.equal(OPENPIANO_VERSION, pkg.version)
 })

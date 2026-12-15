@@ -1,7 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "outDir": "../../dist-types/packages/cli",
+    "outDir": "dist-types",
     "rootDir": "src",
     "types": ["node"]
   },

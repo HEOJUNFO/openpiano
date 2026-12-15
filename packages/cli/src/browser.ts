@@ -51,9 +51,10 @@ export function resolveMacAppBundle(
   candidate: string,
   checkFile: (p: string) => boolean = isExecutableFile,
 ): string | null {
-  if (!candidate.endsWith('.app')) return null
-  const appName = basename(candidate, '.app')
-  const inner = join(candidate, 'Contents', 'MacOS', appName)
+  const clean = candidate.replace(/\/+$/, '')
+  if (!clean.endsWith('.app')) return null
+  const appName = basename(clean, '.app')
+  const inner = join(clean, 'Contents', 'MacOS', appName)
   return checkFile(inner) ? inner : null
 }
 
@@ -65,10 +66,15 @@ function resolveOnPath(
 ): string | null {
   const pathEnv = env.PATH || env.Path || ''
   const sep = platform === 'win32' ? ';' : ':'
-  for (const dir of pathEnv.split(sep)) {
+  const names =
+    platform === 'win32' && !name.toLowerCase().endsWith('.exe') ? [name, `${name}.exe`] : [name]
+  for (const rawDir of pathEnv.split(sep)) {
+    const dir = platform === 'win32' ? rawDir.trim().replace(/^"+|"+$/g, '') : rawDir
     if (!dir) continue
-    const full = join(dir, name)
-    if (checkFile(full)) return full
+    for (const candidate of names) {
+      const full = join(dir, candidate)
+      if (checkFile(full)) return full
+    }
   }
   return null
 }
@@ -213,16 +219,31 @@ export function buildStandaloneArgs(url: string, size: WindowSize = DEFAULT_WIND
   return [`--app=${url}`, `--window-size=${size.width},${size.height}`]
 }
 
+export function buildBrowserLaunchCommand(
+  url: string,
+  platform: NodeJS.Platform = process.platform,
+): [string, string[]] {
+  let parsed: URL
+  try {
+    parsed = new URL(url)
+  } catch {
+    throw Error(`Invalid URL: ${url}`)
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw Error(`Refusing to open non-HTTP URL: ${parsed.protocol}`)
+  }
+  const safeUrl = parsed.toString()
+  if (platform === 'darwin') return ['open', [safeUrl]]
+  // Avoid `cmd /c start` on Windows: shell metacharacters like `&` split URLs or execute commands.
+  if (platform === 'win32') return ['rundll32', ['url.dll,FileProtocolHandler', safeUrl]]
+  return ['xdg-open', [safeUrl]]
+}
+
 export function openBrowserUrl(
   url: string,
   platform: NodeJS.Platform = process.platform,
 ): Promise<void> {
-  const [file, args]: [string, string[]] =
-    platform === 'darwin'
-      ? ['open', [url]]
-      : platform === 'win32'
-        ? ['cmd', ['/c', 'start', '', url]]
-        : ['xdg-open', [url]]
+  const [file, args] = buildBrowserLaunchCommand(url, platform)
   return new Promise((resolveOpen, rejectOpen) => {
     execFile(file, args, (err) => {
       if (err) rejectOpen(err)
