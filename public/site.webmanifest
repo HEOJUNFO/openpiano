@@ -9,7 +9,7 @@
   "theme_color": "#080909",
   "icons": [
     {
-      "src": "/mark.svg?v=3",
+      "src": "/mark.svg?v=4",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
