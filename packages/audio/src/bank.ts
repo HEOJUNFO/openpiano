@@ -1,8 +1,6 @@
 import type { Sound } from './sequence'
 
 const music = (import.meta.env?.BASE_URL ?? '/') + 'music/'
-export const creditsUrl = music + 'credits.txt'
-export type Progress = (fraction: number) => void
 
 const MAX_CONCURRENCY = 6
 
@@ -95,7 +93,6 @@ export class Bank {
   private readonly pending = new Map<string, PendingJob>()
   private readonly urgentQueue: PendingJob[] = []
   private readonly normalQueue: PendingJob[] = []
-  private readonly listeners = new Set<Progress>()
   private readonly requests = new AbortController()
   private activeWorkers = 0
 
@@ -109,20 +106,14 @@ export class Bank {
   }
 
   /** Wait until every sample used anywhere in the score is decoded. */
-  async prepare(progress?: Progress, signal?: AbortSignal) {
-    await this.ensure(this.names, false, progress, signal)
+  async prepare(signal?: AbortSignal) {
+    await this.ensure(this.names, false, signal)
   }
 
   /** Prioritize and await only the samples needed around `[fromSeconds - lookbackSeconds, fromSeconds + lookaheadSeconds]`. */
-  async prepareRange(
-    fromSeconds: number,
-    lookaheadSeconds = 14,
-    progress?: Progress,
-    lookbackSeconds = 28,
-    signal?: AbortSignal,
-  ) {
+  async prepareRange(fromSeconds: number, lookaheadSeconds = 14, lookbackSeconds = 28) {
     const needed = this.namesInRange(fromSeconds, lookaheadSeconds, lookbackSeconds)
-    await this.ensure(needed, true, progress, signal)
+    await this.ensure(needed, true)
   }
 
   /** True when all samples needed around `[fromSeconds - lookbackSeconds, fromSeconds + lookaheadSeconds]` are ready. */
@@ -144,16 +135,11 @@ export class Bank {
   }
 
   cancel() {
-    this.listeners.clear()
     this.requests.abort()
     this.urgentQueue.length = 0
     this.normalQueue.length = 0
     for (const job of this.pending.values()) job.resolve()
     this.pending.clear()
-  }
-
-  private fraction() {
-    return this.names.size ? this.samples.size / this.names.size : 1
   }
 
   private namesInRange(
@@ -178,29 +164,16 @@ export class Bank {
     return result
   }
 
-  private async ensure(
-    keys: Iterable<string>,
-    urgent: boolean,
-    progress?: Progress,
-    signal?: AbortSignal,
-  ) {
+  private async ensure(keys: Iterable<string>, urgent: boolean, signal?: AbortSignal) {
     signal?.throwIfAborted()
-    if (progress) {
-      this.listeners.add(progress)
-      progress(this.fraction())
+    const missing: string[] = []
+    for (const key of keys) {
+      if (!this.samples.has(key)) missing.push(key)
     }
-    try {
-      const missing: string[] = []
-      for (const key of keys) {
-        if (!this.samples.has(key)) missing.push(key)
-      }
-      if (!missing.length || this.requests.signal.aborted) return
-      const waits = missing.map((key) => this.enqueue(key, urgent))
-      this.pump()
-      await raceWithSignal(Promise.all(waits), signal)
-    } finally {
-      if (progress) this.listeners.delete(progress)
-    }
+    if (!missing.length || this.requests.signal.aborted) return
+    const waits = missing.map((key) => this.enqueue(key, urgent))
+    this.pump()
+    await raceWithSignal(Promise.all(waits), signal)
   }
 
   private enqueue(key: string, urgent: boolean): Promise<void> {
@@ -263,7 +236,6 @@ export class Bank {
           writeCached(job.key, sample)
           this.pending.delete(job.key)
           job.resolve()
-          this.listeners.forEach((notify) => notify(this.fraction()))
         } catch (cause) {
           this.pending.delete(job.key)
           if (signal.aborted) {

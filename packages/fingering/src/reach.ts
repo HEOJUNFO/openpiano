@@ -156,14 +156,6 @@ export function createHandProfile(
 
 export const defaultHand = createHandProfile(HAND_PRESETS.rig)
 
-function pairKey(f: Finger, g: Finger): FingerPair {
-  return (f < g ? `${f}-${g}` : `${g}-${f}`) as FingerPair
-}
-
-export function pairLimits(f: Finger, g: Finger, profile: HandProfile = defaultHand): PairLimits {
-  return profile.pairs[pairKey(f, g)]
-}
-
 /** Maximum simultaneous 1-5 reach of the default hand profile in white keys (~8.17 WK, matching rig.json). */
 export const handSpan = defaultHand.maxSpanWk
 
@@ -277,7 +269,7 @@ export function fits(
  * Balliauw soft-stretch fallback penalty (+10 per 0.5 WK beyond MaxPrac / below MinPrac).
  * Returns 0 when inside practical limits, or Infinity if pitch order is violated.
  */
-export function softStretchPenalty(
+function softStretchPenalty(
   notes: readonly Note[],
   hand: Hand,
   grip: readonly Finger[],

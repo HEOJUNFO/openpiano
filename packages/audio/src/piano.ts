@@ -1,5 +1,5 @@
 import type { Score } from '@openpiano/score'
-import { Bank, type Progress } from './bank'
+import { Bank } from './bank'
 import { Instrument } from './instrument'
 import { sequence, type Sound } from './sequence'
 
@@ -73,13 +73,9 @@ export class Piano {
     this.position = 0
   }
 
-  async prepare(progress?: Progress) {
-    await this.current().bank.prepare(progress)
-  }
-
   /** Warm only the samples needed around `[fromSeconds, fromSeconds + lookaheadSeconds]`. */
-  async prepareWindow(fromSeconds = 0, lookaheadSeconds = 12, progress?: Progress) {
-    await this.current().bank.prepareRange(fromSeconds, lookaheadSeconds, progress)
+  async prepareWindow(fromSeconds = 0, lookaheadSeconds = 12) {
+    await this.current().bank.prepareRange(fromSeconds, lookaheadSeconds)
   }
 
   get time() {
@@ -133,7 +129,7 @@ export class Piano {
     try {
       await Promise.all([
         this.context.resume(),
-        piece.bank.prepareRange(this.position, 14 * this.rate, undefined, 28 * this.rate),
+        piece.bank.prepareRange(this.position, 14 * this.rate, 28 * this.rate),
       ])
     } finally {
       if (this.request === request) this.starting = false
@@ -170,7 +166,7 @@ export class Piano {
       const request = ++this.request
       this.seeking = true
       void piece.bank
-        .prepareRange(position, 14 * this.rate, undefined, 28 * this.rate)
+        .prepareRange(position, 14 * this.rate, 28 * this.rate)
         .then(() => {
           if (this.request !== request) return
           this.seeking = false
@@ -229,7 +225,7 @@ export class Piano {
     const frames = Math.round(((to - from) / speed) * rate)
     if (frames < 1) throw new Error('The audio export range is empty.')
     options.signal?.throwIfAborted()
-    await bank.prepare(undefined, options.signal)
+    await bank.prepare(options.signal)
     if (this.performance !== piece) throw new Error('The score changed during export.')
     const chunk = rate * 120
     let result: AudioBuffer | undefined

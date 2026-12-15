@@ -135,7 +135,10 @@ export function rollChords(parts: Record<Hand, Part[]>, notes: readonly Note[]):
       for (const delay of rollDelays(span)) {
         const time = note.time + delay
         // The key must be up, and it must stay free for the time of the note.
-        const next = Math.min(...others.filter((o) => o.time > time).map((o) => o.time))
+        let next = Infinity
+        for (const o of others) {
+          if (o.time > time && o.time < next) next = o.time
+        }
         const duration = Math.min(Math.max(0.05, note.duration - delay), next - time - 0.03)
         if (
           duration < 0.04 ||
