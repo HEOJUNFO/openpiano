@@ -1,6 +1,7 @@
 import {
   BufferAttribute,
   BufferGeometry,
+  CanvasTexture,
   Float32BufferAttribute,
   TextureLoader,
   RepeatWrapping,
@@ -71,9 +72,36 @@ export function imageUrl(angle: Angle, empty = false) {
 
 const loader = new TextureLoader()
 
-export async function lightmaps(angle: Angle): Promise<Plates> {
+function downscaleImage(image: HTMLImageElement, maxWidth: number): HTMLCanvasElement | null {
+  if (typeof document === 'undefined' || !image.naturalWidth || image.naturalWidth <= maxWidth) {
+    return null
+  }
+  const canvas = document.createElement('canvas')
+  canvas.width = maxWidth
+  canvas.height = Math.max(1, Math.round((image.naturalHeight * maxWidth) / image.naturalWidth))
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return null
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
+  return canvas
+}
+
+async function loadPlate(url: string, maxWidth?: number): Promise<Texture> {
+  const tex = await loader.loadAsync(url)
+  if (maxWidth && tex.image instanceof HTMLImageElement) {
+    const resized = downscaleImage(tex.image, maxWidth)
+    if (resized) {
+      tex.dispose()
+      return new CanvasTexture(resized)
+    }
+  }
+  return tex
+}
+
+export async function lightmaps(angle: Angle, maxWidth?: number): Promise<Plates> {
   const [lit, empty] = await Promise.all(
-    [false, true].map((empty) => loader.loadAsync(imageUrl(angle, empty))),
+    [false, true].map((empty) => loadPlate(imageUrl(angle, empty), maxWidth)),
   )
   return { lit, empty }
 }

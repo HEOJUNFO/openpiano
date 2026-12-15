@@ -37,7 +37,11 @@ float lightAt(vec3 pos,float slope,float spread){
   float s=sin(seed),c=cos(seed);
   mat2 turn=mat2(c,s,-s,c);
   float result=0.;
+  #ifdef MOBILE
+  const int samples=12;
+  #else
   const int samples=24;
+  #endif
   for(int j=0;j<samples;j++){
     vec2 offset=turn*disk(j,samples)*ext;
     result+=texture(uShadow,vec3(q.xy+offset,q.z-bias));
@@ -445,15 +449,20 @@ vec3 transmission(vec3 pos){
   vec4 clip=uLightVP*vec4(pos,1.);
   vec3 q=clip.xyz/clip.w*.5+.5;
   vec3 result=vec3(0.);
-  for(int i=0;i<8;i++){
-    vec2 uv=q.xy+disk(i,8)*(2.2/clip.w);
+  #ifdef MOBILE
+  const int transSamples=4;
+  #else
+  const int transSamples=8;
+  #endif
+  for(int i=0;i<transSamples;i++){
+    vec2 uv=q.xy+disk(i,transSamples)*(2.2/clip.w);
     vec2 sampleDepth=textureLod(uBlockers,uv,1.45).rg;
     float gap=max(0.,q.z-sampleDepth.r/max(.0001,sampleDepth.g));
     float d=clip.w*uShadowScale*gap;
     float thickness=clip.w*d/(1.+d);
     result+=exp(-thickness*vec3(.154,.31,.42))*sampleDepth.g;
   }
-  return result/8.;
+  return result/float(transSamples);
 }
 
 // Sample in the rest pose so the texture moves with the hand. Adjacent slices
@@ -555,8 +564,10 @@ void main(){
   vec3 diffuse=.5*(facing+sqrt(facing*facing+scatter*scatter));
   vec3 key=vec3(1.,.807,.677)*1.47*keyPower(l);
   vec3 rgb=base*diffuse*key*(.056+.944*vis)*(.4+.6*ambient);
-  rgb+=transmission(P)*vec3(.088,.028,.014)*key*(1.-smoothstep(-.52,.25,dot(n,l)))
-    *(.48+.52*finger)*ambient*(1.-nail);
+  float transWeight=(1.-smoothstep(-.52,.25,dot(n,l)))*(.48+.52*finger)*ambient*(1.-nail);
+  if(transWeight>.002){
+    rgb+=transmission(P)*vec3(.088,.028,.014)*key*transWeight;
+  }
 
   // The narrow bright band of keys below the fingers, the wooden action
   // behind them and a large cool card facing the player all return light.

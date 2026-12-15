@@ -79,9 +79,15 @@ void main(){
     vec3 sum=color*color*1.2;
     float divisor=1.2;
     float phase=dither(gl_FragCoord.xy+uSeed*7.)*6.283185;
+    #ifdef MOBILE
+    int taps=radius<2.4?8:14;
+    const int maxTaps=14;
+    #else
     int taps=radius<2.4?16:28;
+    const int maxTaps=28;
+    #endif
     float invTaps=1./float(taps);
-    for(int i=0;i<28;i++){
+    for(int i=0;i<maxTaps;i++){
       if(i>=taps)break;
       float r=sqrt((float(i)+.5)*invTaps);
       float a=float(i)*2.3999632+phase;
@@ -180,10 +186,15 @@ float beam(vec2 p){
   float fade=smoothstep(0.,reach*.35,along)*(1.-smoothstep(reach*.6,reach*1.4,along));
   return (core*drift+.3*skirt)*fade;
 }
-// Dust floats in three sheets at different distances from the lens.
+// Dust floats in sheets at different distances from the lens.
 float dust(vec2 p,float z,float light){
   float sum=0.;
-  for(int layer=0;layer<3;layer++){
+  #ifdef MOBILE
+  const int dustLayers=2;
+  #else
+  const int dustLayers=3;
+  #endif
+  for(int layer=0;layer<dustLayers;layer++){
     float n=float(layer);
     float depth=560.+n*520.;
     float cells=17.+n*9.;
@@ -235,7 +246,7 @@ void main(){
 }
 `
 
-export function createLens(renderer: WebGLRenderer): Lens {
+export function createLens(renderer: WebGLRenderer, mobile = false): Lens {
   // Soft gradients in the dark band after a blur at eight bits per channel.
   const type =
     renderer.extensions.has('EXT_color_buffer_float') ||
@@ -250,24 +261,34 @@ export function createLens(renderer: WebGLRenderer): Lens {
       magFilter: LinearFilter,
     })
   const sharp = buffer()
-  const steps = Array.from({ length: 6 }, buffer)
-  const pass = (fragmentShader: string, uniforms: ShaderMaterial['uniforms']) =>
+  const steps = Array.from({ length: mobile ? 4 : 6 }, buffer)
+  const defines = mobile ? { MOBILE: 1 } : undefined
+  const pass = (
+    fragmentShader: string,
+    uniforms: ShaderMaterial['uniforms'],
+    shaderDefines?: Record<string, number>,
+  ) =>
     new ShaderMaterial({
       uniforms,
+      defines: shaderDefines,
       vertexShader,
       fragmentShader,
       depthTest: false,
       depthWrite: false,
       blending: NoBlending,
     })
-  const focus = pass(focusShader, {
-    uColor: { value: null },
-    uDepth: { value: null },
-    uFocus: { value: 900 },
-    uBlur: { value: 8 },
-    uScale: { value: 1 },
-    uSeed: { value: 0 },
-  })
+  const focus = pass(
+    focusShader,
+    {
+      uColor: { value: null },
+      uDepth: { value: null },
+      uFocus: { value: 900 },
+      uBlur: { value: 8 },
+      uScale: { value: 1 },
+      uSeed: { value: 0 },
+    },
+    defines,
+  )
   const shrink = pass(shrinkShader, {
     uColor: { value: null },
     uTexel: { value: new Vector2() },
@@ -279,18 +300,22 @@ export function createLens(renderer: WebGLRenderer): Lens {
     uGain: { value: 1 },
   })
   grow.blending = AdditiveBlending
-  const print = pass(printShader, {
-    uColor: { value: sharp.texture },
-    uGlow: { value: steps[0].texture },
-    uSun: { value: new Vector2(-0.3, 1.6) },
-    uAim: { value: new Vector2(0.3, 0.6) },
-    uHaze: { value: 0 },
-    uFocus: focus.uniforms.uFocus,
-    uBlur: focus.uniforms.uBlur,
-    uTime: { value: 0 },
-    uSeed: focus.uniforms.uSeed,
-    uWeight: { value: 1 },
-  })
+  const print = pass(
+    printShader,
+    {
+      uColor: { value: sharp.texture },
+      uGlow: { value: steps[0].texture },
+      uSun: { value: new Vector2(-0.3, 1.6) },
+      uAim: { value: new Vector2(0.3, 0.6) },
+      uHaze: { value: 0 },
+      uFocus: focus.uniforms.uFocus,
+      uBlur: focus.uniforms.uBlur,
+      uTime: { value: 0 },
+      uSeed: focus.uniforms.uSeed,
+      uWeight: { value: 1 },
+    },
+    defines,
+  )
   // The alpha value mixes the exposures of one frame.
   print.transparent = true
   print.blending = NormalBlending

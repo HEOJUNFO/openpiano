@@ -1,3 +1,3 @@
 export { imageUrl } from './assets'
-export { createStage } from './stage'
-export type { Stage, StageOptions } from './stage'
+export { createStage, detectMobileTier } from './stage'
+export type { QualityTier, Stage, StageOptions } from './stage'

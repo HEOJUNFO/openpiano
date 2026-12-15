@@ -2,12 +2,30 @@ import type { Sound } from './sequence'
 
 const music = (import.meta.env?.BASE_URL ?? '/') + 'music/'
 
-const MAX_CONCURRENCY = 6
+function isConstrainedDevice(): boolean {
+  if (typeof navigator === 'undefined') return false
+  const nav = navigator as { deviceMemory?: number }
+  if (nav.deviceMemory && nav.deviceMemory <= 4) return true
+  if (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches) {
+    return (
+      Math.min(
+        window.screen.width || window.innerWidth,
+        window.screen.height || window.innerHeight,
+      ) <= 900
+    )
+  }
+  return false
+}
+
+function maxConcurrency(): number {
+  return isConstrainedDevice() ? 3 : 6
+}
 
 function cacheBudgetBytes(): number {
   const nav =
     typeof navigator !== 'undefined' ? (navigator as { deviceMemory?: number }) : undefined
-  if (nav?.deviceMemory && nav.deviceMemory <= 4) return 96 * 1024 * 1024
+  if (isConstrainedDevice()) return 64 * 1024 * 1024
+  if (nav?.deviceMemory && nav.deviceMemory <= 6) return 96 * 1024 * 1024
   return 160 * 1024 * 1024
 }
 
@@ -211,7 +229,8 @@ export class Bank {
 
   private pump() {
     const signal = this.requests.signal
-    while (this.activeWorkers < MAX_CONCURRENCY && this.hasQueuedJobs() && !signal.aborted) {
+    const concurrency = maxConcurrency()
+    while (this.activeWorkers < concurrency && this.hasQueuedJobs() && !signal.aborted) {
       this.activeWorkers++
       void this.runWorker()
     }

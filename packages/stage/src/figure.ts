@@ -117,11 +117,13 @@ function fabric(
   shade = 1,
   fragmentShader = clothFragment,
   cuff = 0,
+  defines?: Record<string, number>,
 ) {
   const geo = new Fabric(rows, around, shape)
   const mat = new ShaderMaterial({
     vertexShader: clothVertex,
     fragmentShader,
+    defines,
     uniforms: { ...uniforms, uShade: { value: shade }, uCuff: { value: cuff } },
     side: DoubleSide,
   })
@@ -148,7 +150,12 @@ function folds(t: number, a: number) {
   return [radius, radius * (0.92 + 0.16 * ease(t * 1.9))] as [number, number]
 }
 
-function cuffButton(scene: Group, uniforms: Uniforms) {
+function cuffButton(
+  scene: Group,
+  uniforms: Uniforms,
+  mobile: boolean,
+  defines?: Record<string, number>,
+) {
   const profile = [
     [0, 0],
     [4.7, 0],
@@ -165,9 +172,14 @@ function cuffButton(scene: Group, uniforms: Uniforms) {
   const button = new Mesh(
     new LatheGeometry(
       profile.map(([r, y]) => new Vector2(r, y)),
-      32,
+      mobile ? 16 : 32,
     ),
-    new ShaderMaterial({ uniforms, vertexShader: clothVertex, fragmentShader: buttonFragment }),
+    new ShaderMaterial({
+      uniforms,
+      defines,
+      vertexShader: clothVertex,
+      fragmentShader: buttonFragment,
+    }),
   )
   scene.add(button)
   return button
@@ -253,10 +265,27 @@ function wristHair(hand: BufferGeometry, uniforms: Uniforms, side: number) {
   return hair
 }
 
-function arm(scene: Group, geometry: BufferGeometry, uniforms: Uniforms, side: number) {
-  const shirt = fabric(scene, uniforms, 72, 36, folds)
-  const cuffRows = 25
-  const cuffAround = 42
+function arm(
+  scene: Group,
+  geometry: BufferGeometry,
+  uniforms: Uniforms,
+  side: number,
+  mobile: boolean,
+) {
+  const defines = mobile ? { MOBILE: 1 } : undefined
+  const shirt = fabric(
+    scene,
+    uniforms,
+    mobile ? 40 : 72,
+    mobile ? 22 : 36,
+    folds,
+    1,
+    clothFragment,
+    0,
+    defines,
+  )
+  const cuffRows = mobile ? 16 : 25
+  const cuffAround = mobile ? 24 : 42
   const cuff = fabric(
     scene,
     uniforms,
@@ -266,19 +295,21 @@ function arm(scene: Group, geometry: BufferGeometry, uniforms: Uniforms, side: n
     1.23,
     clothFragment,
     side,
+    defines,
   )
-  const button = cuffButton(scene, uniforms)
+  const button = cuffButton(scene, uniforms, mobile, defines)
   const bones = new Float32Array(17 * 8)
   const rotation = new Quaternion()
   const translation = new Quaternion()
   const skin = new ShaderMaterial({
     vertexShader: skinVertex,
     fragmentShader: skinFragment,
+    defines,
     side: DoubleSide,
     uniforms: { ...uniforms, uBones: { value: bones } },
   })
   const hand = new Mesh(geometry, skin)
-  hand.add(wristHair(geometry, skin.uniforms, side))
+  if (!mobile) hand.add(wristHair(geometry, skin.uniforms, side))
   hand.frustumCulled = false
   hand.scale.x = side
   scene.add(hand)
@@ -295,7 +326,9 @@ function arm(scene: Group, geometry: BufferGeometry, uniforms: Uniforms, side: n
   const buttonUp = V(0, 1, 0)
   const cuffOffsets = [39, 59, 79, 99] as const
   // Exact placket location: midpoint row (t = 0.5) and angle matching 4/84 (right) or 38/84 (left).
-  const buttonVertex = 12 * cuffAround + (side > 0 ? 2 : 19)
+  const buttonVertex =
+    Math.round(0.5 * (cuffRows - 1)) * cuffAround +
+    Math.round(cuffAround * (side > 0 ? 2 / 42 : 19 / 42))
 
   return (joints: HandPose, shoulder: Vector3) => {
     // Each rigid bone transform is a dual quaternion. Blending these keeps
@@ -340,10 +373,10 @@ function arm(scene: Group, geometry: BufferGeometry, uniforms: Uniforms, side: n
   }
 }
 
-export function makeFigure(geometry: BufferGeometry, uniforms: Uniforms) {
+export function makeFigure(geometry: BufferGeometry, uniforms: Uniforms, mobile = false) {
   const scene = new Group()
-  const left = arm(scene, geometry, uniforms, -1)
-  const right = arm(scene, geometry, uniforms, 1)
+  const left = arm(scene, geometry, uniforms, -1, mobile)
+  const right = arm(scene, geometry, uniforms, 1, mobile)
   const leftShoulder = V()
   const rightShoulder = V()
   return {

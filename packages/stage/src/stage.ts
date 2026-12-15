@@ -55,7 +55,24 @@ const optical: Record<Angle, Optics> = {
   pov: { blur: 4.0, sun: [-0.18, 1.32], aim: [0.24, 0.64], haze: 0.55 },
 }
 
+export type QualityTier = 'high' | 'mobile'
+
+/** Heuristic for mobile / touch / constrained-memory devices where lighter GPU targets keep 60 fps. */
+export function detectMobileTier(): boolean {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false
+  const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false
+  const shortSide = Math.min(
+    window.screen.width || window.innerWidth,
+    window.screen.height || window.innerHeight,
+  )
+  const lowMem = ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4
+  const lowCpu = (navigator.hardwareConcurrency ?? 8) <= 4
+  return (coarse && shortSide <= 900) || (coarse && (lowMem || lowCpu))
+}
+
 export interface StageOptions {
+  /** Override auto-detected GPU quality tier (`'mobile'` reduces VRAM and per-frame shader load). */
+  quality?: QualityTier
   /** Called whenever a deferred camera angle finishes loading its lightmaps. */
   onAngleReady?: (angle: Angle) => void
   /** Called if a background camera lightmap fails to load. */
@@ -79,16 +96,19 @@ export interface Stage {
 
 // Secondary camera angles loaded sequentially after first paint so boot only transfers treble.
 const PREFETCH_ORDER: readonly Angle[] = ['intimate', 'bass', 'touch', 'level', 'pov']
+const MOBILE_PREFETCH_ORDER: readonly Angle[] = ['intimate', 'bass']
 
 export async function createStage(
   canvas: HTMLCanvasElement,
   options: StageOptions = {},
 ): Promise<Stage> {
+  const mobile = options.quality ? options.quality === 'mobile' : detectMobileTier()
+  const maxLightmapWidth = mobile ? 1280 : undefined
   const renderer = new WebGLRenderer({
     canvas,
     antialias: false,
-    powerPreference: 'high-performance',
-    preserveDrawingBuffer: true,
+    powerPreference: mobile ? 'default' : 'high-performance',
+    preserveDrawingBuffer: !mobile,
     alpha: false,
     stencil: false,
   })
@@ -96,19 +116,23 @@ export async function createStage(
   const [pianoGeo, handGeo, initial] = await Promise.all([
     instrumentGeometry(),
     handGeometry(),
-    lightmaps('treble'),
+    lightmaps('treble', maxLightmapWidth),
   ])
   plates.set('treble', initial)
   const camera = new PerspectiveCamera(24, 16 / 9, 10, 6000)
   const shadowCam = new PerspectiveCamera(73, 1, 320, 2200)
   const mirrorCam = new PerspectiveCamera()
   const mirrorMat = new Matrix4().makeScale(1, -1, 1)
-  const film = target(1280, 720, 4)
-  const rest = target(1920, 1080)
+  const initW = mobile ? 768 : 1280
+  const initH = mobile ? 432 : 720
+  const msaa = Math.min(mobile ? 2 : 4, renderer.capabilities.maxSamples)
+  const film = target(initW, initH, msaa)
+  const rest = target(mobile ? 1280 : 1920, mobile ? 720 : 1080)
   rest.texture.minFilter = rest.texture.magFilter = NearestFilter
   // The depth comparison gives coverage at each sample. The colour channels
   // hold depth and opacity so a mip level gives a mean distance to the blocker.
-  const shadow = target(2048, 2048)
+  const shadowSize = mobile ? 1024 : 2048
+  const shadow = target(shadowSize, shadowSize)
   shadow.depthTexture!.compareFunction = LessEqualCompare
   shadow.depthTexture!.minFilter = shadow.depthTexture!.magFilter = LinearFilter
   if (renderer.extensions.has('EXT_color_buffer_float')) {
@@ -117,12 +141,12 @@ export async function createStage(
   }
   shadow.texture.generateMipmaps = true
   shadow.texture.minFilter = LinearMipmapLinearFilter
-  const reflection = target(960, 540)
+  const reflection = target(mobile ? 480 : 960, mobile ? 270 : 540)
   reflection.texture.generateMipmaps = true
   reflection.texture.minFilter = LinearMipmapLinearFilter
-  const lens = createLens(renderer)
+  const lens = createLens(renderer, mobile)
   // The canvas can start at this size. Then size() makes no change, so set the lens here.
-  lens.size(1280, 720)
+  lens.size(initW, initH)
   const noise = grainTexture()
   const u = {
     uLightVP: { value: new Matrix4() },
@@ -151,6 +175,7 @@ export async function createStage(
   }
   const pianoMat = new ShaderMaterial({
     uniforms: u,
+    defines: mobile ? { MOBILE: 1 } : undefined,
     vertexShader: pianoVertex,
     fragmentShader: pianoFragment,
     side: DoubleSide,
@@ -162,7 +187,7 @@ export async function createStage(
     side: DoubleSide,
   })
   const instrument = new Mesh(pianoGeo, pianoMat)
-  const figure = makeFigure(handGeo, u)
+  const figure = makeFigure(handGeo, u, mobile)
   const scene = new Scene()
   scene.add(instrument, figure.scene)
   let actual: Angle | undefined
@@ -179,7 +204,7 @@ export async function createStage(
     if (plates.has(angle) || disposed) return Promise.resolve()
     const inflight = pendingAngles.get(angle)
     if (inflight) return inflight
-    const load = lightmaps(angle)
+    const load = lightmaps(angle, maxLightmapWidth)
       .then((maps) => {
         if (disposed) {
           maps.lit.dispose()
@@ -201,8 +226,9 @@ export async function createStage(
   function scheduleBackgroundPrefetch() {
     if (prefetchStarted || disposed) return
     prefetchStarted = true
+    const order = mobile ? MOBILE_PREFETCH_ORDER : PREFETCH_ORDER
     const run = async () => {
-      for (const angle of PREFETCH_ORDER) {
+      for (const angle of order) {
         if (disposed) return
         if (plates.has(angle)) continue
         try {

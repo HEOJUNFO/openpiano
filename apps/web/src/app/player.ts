@@ -3,7 +3,7 @@ import { Piano } from '@openpiano/audio'
 import type { View } from '@openpiano/motion'
 import { pieceUrl } from '@openpiano/score'
 import type { MidiScore, Piece, PlayedNote } from '@openpiano/score'
-import { createStage } from '@openpiano/stage'
+import { createStage, detectMobileTier } from '@openpiano/stage'
 import type { Stage } from '@openpiano/stage'
 import type { Chrome } from '../ui/chrome'
 import type { Timeline } from '../ui/transport'
@@ -29,6 +29,7 @@ export class PlayerController {
   private readonly onPieceChange: (piece?: Piece) => void
   private readonly onViewChange: ((view: View) => void) | undefined
   private readonly onSpeedChange: ((speed: number) => void) | undefined
+  private readonly mobile = detectMobileTier()
   private readonly stageReady: Promise<Stage>
 
   private stageInstance: Stage | undefined
@@ -53,6 +54,10 @@ export class PlayerController {
   private lastVolume = 0.85
   private angleErrorShown = false
   private stageFailed = false
+  private resolutionScale = 1
+  private lastTickAt = 0
+  private slowFrames = 0
+  private fastFrames = 0
 
   constructor(deps: PlayerDeps) {
     this.canvas = deps.canvas
@@ -70,6 +75,7 @@ export class PlayerController {
     this.chrome.setHands(this.handsVisible)
 
     this.stageReady = createStage(this.canvas, {
+      quality: this.mobile ? 'mobile' : 'high',
       onAngleReady: () => this.draw(),
       onAngleError: () => {
         if (this.angleErrorShown) return
@@ -93,6 +99,9 @@ export class PlayerController {
       })
 
     new ResizeObserver(() => this.resize()).observe(this.canvas)
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && !this.isPlaying && !this.isRendering) this.draw()
+    })
   }
 
   get stage(): Stage | undefined {
@@ -166,16 +175,20 @@ export class PlayerController {
 
   resize() {
     if (!this.stageInstance || this.isRendering) return
-    const width = Math.min(
-      1920,
-      Math.max(720, Math.round((this.canvas.clientWidth * devicePixelRatio) / 16) * 16),
-    )
+    const dpr = this.mobile ? Math.min(devicePixelRatio, 1.5) : devicePixelRatio
+    const minW = this.mobile ? 512 : 720
+    const maxW = this.mobile ? 960 : 1920
+    const scaled = this.canvas.clientWidth * dpr * this.resolutionScale
+    const width = Math.min(maxW, Math.max(minW, Math.round(scaled / 16) * 16))
     this.stageInstance.size(width, (width * 9) / 16)
     this.draw()
   }
 
   stop() {
     this.playbackSeq++
+    this.lastTickAt = 0
+    this.slowFrames = 0
+    this.fastFrames = 0
     this.piano.pause()
     cancelAnimationFrame(this.animationFrame)
     this.setPlaying(false)
@@ -393,6 +406,32 @@ export class PlayerController {
   private tick() {
     if (!this.isPlaying || this.isRendering) return
     cancelAnimationFrame(this.transitionFrame)
+    const now = performance.now()
+    if (this.lastTickAt > 0) {
+      const delta = now - this.lastTickAt
+      if (delta < 250) {
+        if (delta > 28) {
+          this.slowFrames++
+          this.fastFrames = 0
+          if (this.slowFrames >= 24 && this.resolutionScale > 0.72) {
+            this.slowFrames = 0
+            this.resolutionScale = this.resolutionScale > 0.86 ? 0.85 : 0.72
+            this.resize()
+          }
+        } else if (delta < 18.5 && this.resolutionScale < 1) {
+          this.fastFrames++
+          this.slowFrames = 0
+          if (this.fastFrames >= 120) {
+            this.fastFrames = 0
+            this.resolutionScale = this.resolutionScale < 0.84 ? 0.85 : 1
+            this.resize()
+          }
+        } else {
+          this.slowFrames = Math.max(0, this.slowFrames - 1)
+        }
+      }
+    }
+    this.lastTickAt = now
     // Sample the audio clock on each display refresh, including slow replay.
     this.draw(this.piano.time)
     if (this.piano.playing) this.animationFrame = requestAnimationFrame(() => this.tick())
