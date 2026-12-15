@@ -80,3 +80,23 @@ test('The fingertips and wrists travel continuously through wide turns and rapid
     }
   }
 })
+
+test('Live pose blending preserves exact phalanx bone lengths and interpolates smoothly', () => {
+  const { player } = performance()
+  const rest = skeleton.map((f) => f.map((p) => new Vector3(...p)))
+  player.at(0)
+  const from = player.snapshot()
+  for (const alpha of [0, 0.25, 0.5, 0.75, 1]) {
+    player.at(42.52)
+    player.blendFrom(from, alpha)
+    for (const hand of [player.left, player.right]) {
+      for (const [i, joints] of hand.handJoints.entries()) {
+        for (let j = 1; j < 4; ++j) {
+          const length = rest[i][j - 1].distanceTo(rest[i][j])
+          assert.ok(Math.abs(joints[j - 1].distanceTo(joints[j]) - length) < 1e-4)
+        }
+      }
+      for (const bone of hand.bones) assert.ok(bone.elements.every(Number.isFinite))
+    }
+  }
+})

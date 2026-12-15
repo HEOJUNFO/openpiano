@@ -310,6 +310,8 @@ export function parseChord(symbol: string, options: ChordOptions = {}): VoicedCh
   }
 }
 
+export const DEFAULT_LEAD_IN = 1.25
+
 export type NotePlayStyle = 'sequence' | 'chord' | 'arpeggio'
 
 export interface NotesSketchOptions {
@@ -320,6 +322,8 @@ export interface NotesSketchOptions {
   velocity?: number
   sustain?: boolean
   hand?: 'left' | 'right'
+  /** Natural silence before the first note so the hands glide smoothly onto the keys. Default 1.25 s. */
+  leadIn?: number
   title?: string
 }
 
@@ -332,6 +336,7 @@ export function buildNotesSketch(options: NotesSketchOptions): Sketch {
   const duration = options.duration ?? (style === 'sequence' ? 0.55 : 2.0)
   const step = options.step ?? (style === 'arpeggio' ? 0.1 : 0.4)
   const sustain = options.sustain ?? style === 'arpeggio'
+  const leadIn = Math.max(0, options.leadIn ?? DEFAULT_LEAD_IN)
 
   const tones: Tone[] = []
   const span = Math.max(...pitches) - Math.min(...pitches)
@@ -343,32 +348,32 @@ export function buildNotesSketch(options: NotesSketchOptions): Sketch {
     return undefined
   }
 
-  let endTime = 0
+  let endTime = leadIn
   if (style === 'chord') {
     for (const pitch of pitches) {
       const staff = pickStaff(pitch)
-      tones.push({ pitch, time: 0, duration, velocity, ...(staff != null ? { staff } : {}) })
+      tones.push({ pitch, time: leadIn, duration, velocity, ...(staff != null ? { staff } : {}) })
     }
-    endTime = duration
+    endTime = leadIn + duration
   } else if (style === 'arpeggio') {
     const total = Math.max(duration, (pitches.length - 1) * step + 0.8)
     for (const [i, pitch] of pitches.entries()) {
-      const start = i * step
-      const hold = Math.max(0.25, total - start)
+      const start = leadIn + i * step
+      const hold = Math.max(0.25, leadIn + total - start)
       const staff = pickStaff(pitch)
       tones.push({ pitch, time: start, duration: hold, velocity, ...(staff != null ? { staff } : {}) })
     }
-    endTime = total
+    endTime = leadIn + total
   } else {
     for (const [i, pitch] of pitches.entries()) {
-      const start = i * step
+      const start = leadIn + i * step
       const staff = pickStaff(pitch)
       tones.push({ pitch, time: start, duration, velocity, ...(staff != null ? { staff } : {}) })
       endTime = Math.max(endTime, start + duration)
     }
   }
 
-  const pedals = sustain ? [{ time: 0.02, duration: Math.max(0.1, endTime - 0.02) }] : []
+  const pedals = sustain ? [{ time: leadIn + 0.02, duration: Math.max(0.1, endTime - leadIn - 0.02) }] : []
   const names = pitches.map(formatPitch)
   const defaultTitle =
     names.length <= 5 ? names.join(' ') : `${names.slice(0, 4).join(' ')}… (${names.length} notes)`
@@ -387,6 +392,8 @@ export interface ChordSketchOptions {
   duration?: number
   velocity?: number
   sustain?: boolean
+  /** Natural silence before the first chord so the hands glide smoothly onto the keys. Default 1.25 s. */
+  leadIn?: number
   title?: string
 }
 
@@ -398,12 +405,13 @@ export function buildChordSketch(options: ChordSketchOptions): Sketch {
   const duration = options.duration ?? (chords.length === 1 ? 2.2 : 1.6)
   const velocity = options.velocity ?? 0.72
   const sustain = options.sustain !== false
+  const leadIn = Math.max(0, options.leadIn ?? DEFAULT_LEAD_IN)
 
   const tones: Tone[] = []
   const pedals: { time: number; duration: number }[] = []
 
   for (const [index, chord] of chords.entries()) {
-    const start = index * duration
+    const start = leadIn + index * duration
     const isLast = index === chords.length - 1
     // Slight breathing gap before the next chord so repeated keys re-strike cleanly.
     const slotHold = isLast ? duration : Math.max(0.15, duration - 0.06)

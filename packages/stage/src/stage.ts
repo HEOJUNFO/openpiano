@@ -19,7 +19,7 @@ import {
 } from 'three'
 import type { PlayedNote } from '@openpiano/score'
 import { Action, Director, Performer, prepare, shots, views } from '@openpiano/motion'
-import type { Angle, View } from '@openpiano/motion'
+import type { Angle, PoseSnapshot, View } from '@openpiano/motion'
 import { grainTexture, handGeometry, instrumentGeometry, lightmaps } from './assets'
 import type { Plates } from './assets'
 import { pianoVertex, pianoId, pianoFragment } from './materials'
@@ -47,7 +47,11 @@ const optical: Record<Angle, Optics> = {
 }
 
 export interface Stage {
-  setNotes(notes: PlayedNote[]): void
+  setNotes(notes: PlayedNote[], transitionMs?: number): void
+  /** Smoothly blend live hand poses from the last rendered frame into the new score/time. */
+  transition(durationMs?: number): void
+  cancelTransition(): void
+  readonly transitioning: boolean
   frame(t: number, view: View, shutter?: number): void
   /** Show or hide the performer. The keys and the action move in the two cases. */
   showHands(visible: boolean): void
@@ -263,8 +267,20 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
   let focus = 900
   let scale = 1
   let hands = true
-  function drawPerformer(t: number) {
+  let lastSnapshot: PoseSnapshot | undefined
+  let blend: { from: PoseSnapshot; start: number; duration: number } | undefined
+
+  function drawPerformer(t: number, allowBlend: boolean) {
     player.at(t)
+    if (allowBlend && blend) {
+      const progress = (performance.now() - blend.start) / blend.duration
+      if (progress >= 1) {
+        blend = undefined
+      } else if (progress >= 0) {
+        player.blendFrom(blend.from, progress)
+      }
+    }
+    if (allowBlend) lastSnapshot = player.snapshot()
     figure.update(player, t)
     for (let i = 0; i < 2; i++) {
       const hand = i === 0 ? player.left : player.right
@@ -295,8 +311,8 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
     u.uReflection.value = false
     instrument.visible = true
   }
-  function expose(t: number, step: number) {
-    if (hands) drawPerformer(t)
+  function expose(t: number, step: number, allowBlend: boolean) {
+    if (hands) drawPerformer(t, allowBlend)
     u.uTravel.value = action.at(t)
     renderer.setClearColor(0x040708, 1)
     renderer.setRenderTarget(film)
@@ -308,7 +324,23 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
   let frameTime = 0
   return {
     ready,
-    setNotes(notes) {
+    get transitioning() {
+      return !!blend && performance.now() - blend.start < blend.duration
+    },
+    transition(durationMs = 850) {
+      if (durationMs > 0 && lastSnapshot) {
+        blend = { from: lastSnapshot, start: performance.now(), duration: durationMs }
+      }
+    },
+    cancelTransition() {
+      blend = undefined
+    },
+    setNotes(notes, transitionMs = 0) {
+      if (transitionMs > 0 && lastSnapshot) {
+        blend = { from: lastSnapshot, start: performance.now(), duration: transitionMs }
+      } else {
+        blend = undefined
+      }
       const { events, keysDown } = prepare(notes)
       director = new Director(events)
       player = new Performer(events)
@@ -334,10 +366,11 @@ export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
       focus = focusAt(t)
       scale = cut.scale
       frameTime = t
+      const allowBlend = shutter === 0
       const count = exposures(t, shutter)
       // The camera, the focus and the grain stay fixed for the whole exposure, even at a cut.
       for (let i = 0; i < count; i++) {
-        expose(t + shutter * ((i + 0.5) / count - 0.5), i)
+        expose(t + shutter * ((i + 0.5) / count - 0.5), i, allowBlend)
       }
     },
     dispose() {

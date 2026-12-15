@@ -176,7 +176,7 @@ export class Part {
     }
     const gap = (next?.down ?? Infinity) - last
     const pause = Math.min(t - last, (next?.down ?? Infinity) - t)
-    return ease((gap - 1.82) / 0.96) * ease((pause - 0.39) / 0.965)
+    return ease((gap - 1.82) / 0.96) * ease((pause - 0.36) / 1.12)
   }
 
   phrase(t: number) {
@@ -216,7 +216,9 @@ export class Part {
       }
     }
     let x = sx / (w || 1)
-    if (w < 0.0001) x = next && t > next.time - 0.78 ? next.center : (prior?.center ?? 159)
+    if (w < 0.0001) {
+      x = next && (!prior || t > next.time - 0.78) ? next.center : (prior?.center ?? 159)
+    }
     // Stop the wrist drifting through a chord when its notes have different lengths.
     let low = -Infinity,
       high = Infinity

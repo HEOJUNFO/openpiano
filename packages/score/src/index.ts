@@ -8,6 +8,7 @@ export type { AbcScore } from './abc/compile'
 export {
   buildChordSketch,
   buildNotesSketch,
+  DEFAULT_LEAD_IN,
   formatPitch,
   parseChord,
   parsePitch,

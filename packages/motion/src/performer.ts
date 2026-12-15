@@ -552,8 +552,8 @@ export class HandPose {
       this.pads[i].copy(points[3])
     }
     // Retract horizontally past the key fronts before lowering to the lap.
-    if (rest > 0.5) {
-      const amount = (origin.y + 86) * ease((rest - 0.5) * 2)
+    if (rest > 0.52) {
+      const amount = (origin.y + 86) * ease((rest - 0.52) / 0.48)
       origin.y -= amount
       for (const points of this.handJoints) for (const p of points) p.y -= amount
       for (const p of this.pads) p.y -= amount
@@ -578,13 +578,73 @@ export class HandPose {
 function withdraw(hand: Guide, rest: number) {
   if (rest <= 0) return
   const p = hand.position
-  p.x = mix(p.x, 133, ease(rest * 1.34))
-  p.z = mix(p.z, 355, ease(rest * 2))
-  p.y = mix(p.y, 56, rest) + 14 * Math.sin(rest * Math.PI)
+  p.x = mix(p.x, 133, ease(rest * 1.18))
+  p.z = mix(p.z, 355, ease(rest * 1.45))
+  p.y = mix(p.y, 58, rest) + 16 * Math.sin(rest * Math.PI)
   hand.pitch = mix(hand.pitch, -0.086, rest)
   hand.yaw = mix(hand.yaw, 0.153, rest)
   hand.roll = mix(hand.roll, -0.132, rest)
   hand.leap *= 1 - rest
+}
+
+export interface HandSnapshot {
+  origin: Vector3
+  elbow: Vector3
+  rot: Quaternion
+  boneRots: Quaternion[]
+}
+
+export interface PoseSnapshot {
+  lean: number
+  left: HandSnapshot
+  right: HandSnapshot
+}
+
+function captureHand(hand: HandPose): HandSnapshot {
+  return {
+    origin: hand.origin.clone(),
+    elbow: hand.elbow.clone(),
+    rot: hand.rot.clone(),
+    boneRots: hand.bones.map((bone) => new Quaternion().setFromRotationMatrix(bone)),
+  }
+}
+
+const blendQuat = new Quaternion()
+const blendDir = new Vector3()
+const blendArmDir = new Vector3()
+
+function blendHandPose(hand: HandPose, from: HandSnapshot, alpha: number) {
+  const s = ease(alpha)
+  const dist = from.origin.distanceTo(hand.origin)
+  // Lift hands gently when gliding across keys so fingers clear the black keys naturally.
+  const onKeys = from.origin.z < 240 || hand.origin.z < 240
+  const lift = onKeys ? Math.min(24, dist * 0.085) * Math.sin(s * Math.PI) : 0
+
+  hand.origin.lerpVectors(from.origin, hand.origin, s)
+  hand.origin.y += lift
+  hand.elbow.lerpVectors(from.elbow, hand.elbow, s)
+  hand.elbow.y += lift * 0.45
+  hand.rot.slerpQuaternions(from.rot, hand.rot, s).normalize()
+  boneMatrix(hand.bones[0], zero, hand.origin, hand.rot)
+
+  for (let i = 0; i < digits.length; i++) {
+    const d = digits[i]
+    const points = hand.handJoints[i]
+    points[0].copy(d.joints[0]).applyQuaternion(hand.rot).add(hand.origin)
+    for (let j = 0; j < 3; j++) {
+      const idx = 1 + i * 3 + j
+      blendQuat.setFromRotationMatrix(hand.bones[idx])
+      blendQuat.slerpQuaternions(from.boneRots[idx], blendQuat, s).normalize()
+      boneMatrix(hand.bones[idx], d.joints[j], points[j], blendQuat)
+      blendDir.copy(d.dirs[j]).applyQuaternion(blendQuat).multiplyScalar(d.length[j])
+      points[j + 1].copy(points[j]).add(blendDir)
+    }
+    hand.pads[i].copy(points[3])
+  }
+
+  blendArmDir.subVectors(hand.elbow, hand.origin).normalize()
+  hand.armRotation.setFromUnitVectors(armAxis, blendArmDir)
+  boneMatrix(hand.bones[16], zero, hand.origin, hand.armRotation)
 }
 
 export class Performer {
@@ -645,5 +705,19 @@ export class Performer {
     this.lean = body / weight + 5 * Math.sin(t * 1.43)
     this.left.solve(t, a, l, path[0], this.lean, toLap[0])
     this.right.solve(t, b, r, path[1], this.lean, toLap[1])
+  }
+  snapshot(): PoseSnapshot {
+    return {
+      lean: this.lean,
+      left: captureHand(this.left),
+      right: captureHand(this.right),
+    }
+  }
+  blendFrom(from: PoseSnapshot, alpha: number) {
+    if (alpha >= 1) return
+    const clamped = limit(alpha)
+    this.lean = mix(from.lean, this.lean, ease(clamped))
+    blendHandPose(this.left, from.left, clamped)
+    blendHandPose(this.right, from.right, clamped)
   }
 }

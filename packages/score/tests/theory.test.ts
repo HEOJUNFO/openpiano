@@ -3,6 +3,7 @@ import test from 'node:test'
 import {
   buildChordSketch,
   buildNotesSketch,
+  DEFAULT_LEAD_IN,
   formatPitch,
   parseChord,
   parsePitch,
@@ -66,7 +67,7 @@ test('parseChord voices standard triads, sevenths, extensions, alterations, and 
   assert.throws(() => parseChord('Cwobble'), /Unknown chord symbol/)
 })
 
-test('buildNotesSketch and buildChordSketch produce valid MIDI with clean re-pedaling', () => {
+test('buildNotesSketch and buildChordSketch produce valid MIDI with natural lead-in and re-pedaling', () => {
   const arp = buildNotesSketch({
     pitches: [60, 64, 67, 71],
     style: 'arpeggio',
@@ -74,8 +75,8 @@ test('buildNotesSketch and buildChordSketch produce valid MIDI with clean re-ped
     duration: 1.5,
   })
   assert.equal(arp.tones.length, 4)
-  assert.equal(arp.tones[0].time, 0)
-  assert.ok(Math.abs(arp.tones[1].time - 0.1) < 1e-6)
+  assert.ok(Math.abs(arp.tones[0].time - DEFAULT_LEAD_IN) < 1e-6)
+  assert.ok(Math.abs(arp.tones[1].time - (DEFAULT_LEAD_IN + 0.1)) < 1e-6)
   assert.equal(arp.pedals?.length, 1)
 
   const prog = buildChordSketch({
@@ -91,4 +92,5 @@ test('buildNotesSketch and buildChordSketch produce valid MIDI with clean re-ped
   assert.equal(midi.title, 'Dm7 – G7 – Cmaj7')
   assert.equal(midi.notes.length, prog.tones.length)
   assert.equal(midi.pedals.length, 3)
+  assert.ok(Math.abs(midi.notes[0].time - DEFAULT_LEAD_IN) < 0.005)
 })

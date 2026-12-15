@@ -15,6 +15,7 @@ export {
 } from './action'
 export type { Strike } from './action'
 export { HandPose, Performer } from './performer'
+export type { HandSnapshot, PoseSnapshot } from './performer'
 export { Director, labels } from './director'
 export type { View } from './director'
 export { shots, views } from './views'

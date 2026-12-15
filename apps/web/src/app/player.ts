@@ -44,6 +44,7 @@ export class PlayerController {
   private autoStarting = false
   private loadToken = 0
   private animationFrame = 0
+  private transitionFrame = 0
   private playbackSeq = 0
   private activeWorker: Worker | undefined
   private lastVolume = 0.85
@@ -192,10 +193,16 @@ export class PlayerController {
     }
   }
 
-  seek(seconds: number) {
+  seek(seconds: number, smooth = false) {
     if (!this.scoreData || this.isRendering || this.isLoading) return
+    if (smooth && Math.abs(seconds - this.piano.time) > 0.25) {
+      this.stageInstance?.transition(800)
+    } else {
+      this.stageInstance?.cancelTransition()
+    }
     this.piano.seek(seconds)
     this.draw()
+    if (smooth && !this.isPlaying) this.animateTransition()
   }
 
   /** Go to the next or previous piece in the library while preserving play state. */
@@ -203,7 +210,7 @@ export class PlayerController {
     if (this.isRendering) return
     // The first press of the previous button returns to the start of the piece.
     if (direction < 0 && this.piano.time > 3 && !this.isLoading) {
-      this.seek(0)
+      this.seek(0, this.isPlaying)
       return
     }
     const index = this.currentPiece ? this.pieces.indexOf(this.currentPiece) : direction > 0 ? -1 : 0
@@ -212,7 +219,12 @@ export class PlayerController {
   }
 
   /** Load a user MIDI file or built-in piece. `credit` is the composer for a non-library score. */
-  async load(source: File | Piece, start = false, credit = ''): Promise<LoadReport> {
+  async load(
+    source: File | Piece,
+    start = false,
+    credit = '',
+    smooth = start,
+  ): Promise<LoadReport> {
     if (this.isRendering) {
       return { error: 'The player makes a video now. Try again later.', warnings: [] }
     }
@@ -243,7 +255,7 @@ export class PlayerController {
       if (piece) this.scoreData.title = piece.title
       this.currentPiece = piece
       this.onPieceChange(piece)
-      stage.setNotes(result.notes)
+      stage.setNotes(result.notes, smooth ? 850 : 0)
       this.piano.load(this.scoreData)
       this.timeline.load(this.scoreData)
 
@@ -269,6 +281,7 @@ export class PlayerController {
       if (warnings.length && !piece) this.chrome.notify(warnings.join(' '), 9000)
       this.chrome.setPending(false)
       this.resize()
+      if (smooth && stage.transitioning) this.animateTransition()
       this.chrome.setStatus()
       loaded = true
       void this.piano.prepare().catch((err) => {
@@ -318,12 +331,12 @@ export class PlayerController {
   toAgentPort(): PlayerPort {
     return {
       pieces: this.pieces,
-      load: (source, composer) => this.load(source, false, composer),
+      load: (source, composer) => this.load(source, false, composer, true),
       play: () => this.beginForAgent(),
       pause: () => {
         if (this.isPlaying) this.stop()
       },
-      seek: (seconds) => this.seek(seconds),
+      seek: (seconds) => this.seek(seconds, true),
       configure: (config) => {
         if (config.camera) this.setView(config.camera)
         if (config.speed != null) this.setSpeed(config.speed)
@@ -358,10 +371,23 @@ export class PlayerController {
 
   private tick() {
     if (!this.isPlaying || this.isRendering) return
+    cancelAnimationFrame(this.transitionFrame)
     // Sample the audio clock on each display refresh, including slow replay.
     this.draw(this.piano.time)
     if (this.piano.playing) this.animationFrame = requestAnimationFrame(() => this.tick())
     else this.stop()
+  }
+
+  private animateTransition() {
+    cancelAnimationFrame(this.transitionFrame)
+    const step = () => {
+      if (this.isPlaying || this.isRendering || !this.stageInstance?.transitioning) return
+      this.draw(this.piano.time)
+      if (this.stageInstance.transitioning) {
+        this.transitionFrame = requestAnimationFrame(step)
+      }
+    }
+    this.transitionFrame = requestAnimationFrame(step)
   }
 
   private terminateWorker() {
