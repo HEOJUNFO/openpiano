@@ -2,6 +2,7 @@ import type { Score } from '@openpiano/score'
 import { Bank } from './bank'
 import { Instrument } from './instrument'
 import { sequence, type Sound } from './sequence'
+import { PlaybackSession } from './session'
 
 export interface RenderOptions {
   /** Start and end use score seconds. */
@@ -54,6 +55,7 @@ function audibleTime(context: AudioContext) {
 }
 
 export class Piano {
+  private readonly session = new PlaybackSession()
   private performance?: Performance
   private context?: AudioContext
   private playback?: Playback
@@ -63,14 +65,37 @@ export class Piano {
   private request = 0
   private starting = false
   private seeking = false
+  private visibilityBound = false
 
-  load(score: Score) {
-    this.pause()
+  private readonly onVisibilityChange = () => {
+    if (typeof document !== 'undefined' && document.hidden) return
+    if (!this.playback || !this.context) return
+    if ((this.context.state as string) !== 'running') {
+      this.session.activate(this.context)
+    }
+  }
+
+  load(score: Score, keepSession = false) {
+    this.stopPlayback()
+    if (!keepSession) this.session.deactivate()
     const events = sequence(score)
     const bank = new Bank(events, this.performance?.bank)
     this.performance?.bank.cancel()
     this.performance = { events, duration: score.duration, bank }
     this.position = 0
+  }
+
+  /**
+   * Unlock the audio context and promote iOS/mobile audio to the media playback session
+   * synchronously inside a user gesture before async MIDI or sample fetches begin.
+   */
+  unlock() {
+    this.context ??= new AudioContext({ latencyHint: 'interactive' })
+    if (!this.visibilityBound && typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', this.onVisibilityChange)
+      this.visibilityBound = true
+    }
+    this.session.activate(this.context)
   }
 
   /** Warm only the samples needed around `[fromSeconds, fromSeconds + lookaheadSeconds]`. */
@@ -120,33 +145,34 @@ export class Piano {
   /** Call this method in a user gesture. The audio clock drives the animation. */
   async play(fromSeconds?: number) {
     const piece = this.current()
-    this.pause()
+    this.stopPlayback()
     if (fromSeconds !== undefined) this.position = clamp(fromSeconds, 0, piece.duration)
     if (this.position >= piece.duration) this.position = 0
     const request = ++this.request
     this.starting = true
-    this.context ??= new AudioContext({ latencyHint: 'interactive' })
+    this.unlock()
+    const context = this.context!
     try {
       await Promise.all([
-        this.context.resume(),
+        context.resume(),
         piece.bank.prepareRange(this.position, 14 * this.rate, 28 * this.rate),
       ])
+    } catch (err) {
+      if (this.request === request) this.session.deactivate()
+      throw err
     } finally {
       if (this.request === request) this.starting = false
     }
     if (this.request === request) {
-      this.start(this.context)
+      this.start(context)
       // Keep streaming the remaining samples smoothly ahead of the playhead.
       void piece.bank.prepare().catch(() => {})
     }
   }
 
   pause() {
-    this.request++
-    this.starting = false
-    this.seeking = false
-    this.position = this.time
-    this.stop()
+    this.stopPlayback()
+    this.session.deactivate()
   }
 
   seek(seconds: number) {
@@ -160,6 +186,7 @@ export class Piano {
     this.stop()
     this.position = position
     if (!active || !context) return
+    if ((context.state as string) !== 'running') this.unlock()
     if (piece.bank.hasRange(position, 10 * this.rate, 28 * this.rate)) {
       this.start(context)
     } else {
@@ -174,7 +201,10 @@ export class Piano {
           void piece.bank.prepare().catch(() => {})
         })
         .catch(() => {
-          if (this.request === request) this.seeking = false
+          if (this.request === request) {
+            this.seeking = false
+            this.session.deactivate()
+          }
         })
     }
   }
@@ -195,10 +225,21 @@ export class Piano {
       while (cursor < events.length && events[cursor].time < horizon) {
         instrument.schedule(events[cursor++], zero, speed, Math.max(now, start))
       }
-      if (this.time >= duration) this.stop()
+      if (this.time >= duration) {
+        this.stop()
+        this.session.deactivate()
+      }
     }
     this.playback = { context, instrument, zero, timer: setInterval(advance, 120) }
     advance()
+  }
+
+  private stopPlayback() {
+    this.request++
+    this.starting = false
+    this.seeking = false
+    this.position = this.time
+    this.stop()
   }
 
   private current() {
@@ -259,10 +300,15 @@ export class Piano {
 
   dispose() {
     this.pause()
+    if (this.visibilityBound && typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.onVisibilityChange)
+      this.visibilityBound = false
+    }
     this.performance?.bank.cancel()
     this.performance = undefined
     this.position = 0
     void this.context?.close()
     this.context = undefined
+    this.session.dispose()
   }
 }
