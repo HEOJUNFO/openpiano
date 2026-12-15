@@ -102,6 +102,7 @@ export class PlayerController {
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && !this.isPlaying && !this.isRendering) this.draw()
     })
+    this.bindMediaSession()
   }
 
   get stage(): Stage | undefined {
@@ -267,6 +268,7 @@ export class PlayerController {
     const loadAbort = (this.loadAbort = new AbortController())
     if (this.workerBusy) this.terminateWorker()
     this.stop()
+    if (start) this.piano.unlock()
     this.isLoading = true
     this.chrome.setLoading(true, !!this.scoreData)
     this.chrome.setStatus(this.scoreData ? 'Reading the score' : 'Preparing the piano')
@@ -288,12 +290,13 @@ export class PlayerController {
       this.currentPiece = piece
       this.onPieceChange(piece)
       stage.setNotes(result.notes, smooth ? 850 : 0)
-      this.piano.load(this.scoreData)
+      this.piano.load(this.scoreData, start)
       this.timeline.load(this.scoreData)
 
       const title = this.scoreData.title || (source instanceof File && source.name) || 'Piano'
       const composer = piece?.composer ?? credit
       this.scoreComposer = composer
+      this.updateMediaMetadata(title, composer)
       warnings.push(...this.scoreData.warnings)
       if (result.skipped) {
         warnings.push(
@@ -326,6 +329,7 @@ export class PlayerController {
       })
     } catch (err) {
       if (seq !== this.loadToken) return replaced
+      this.piano.pause()
       this.chrome.setStatus()
       fault = err instanceof Error ? err.message : 'This file could not load. Choose a MIDI file.'
       if (!this.stageFailed) this.chrome.notify(fault)
@@ -401,6 +405,42 @@ export class PlayerController {
   private setPlaying(value: boolean) {
     this.isPlaying = value
     this.chrome.setPlaying(value)
+    if ('mediaSession' in navigator) {
+      navigator.mediaSession.playbackState = value ? 'playing' : 'paused'
+    }
+  }
+
+  private bindMediaSession() {
+    if (!('mediaSession' in navigator)) return
+    const ms = navigator.mediaSession
+    const bind = (action: MediaSessionAction, fn: () => void) => {
+      try {
+        ms.setActionHandler(action, fn)
+      } catch {
+        // Ignore unsupported MediaSession actions.
+      }
+    }
+    bind('play', () => {
+      if (!this.isPlaying) void this.toggle()
+    })
+    bind('pause', () => {
+      if (this.isPlaying) this.stop()
+    })
+    bind('previoustrack', () => this.step(-1))
+    bind('nexttrack', () => this.step(1))
+  }
+
+  private updateMediaMetadata(title: string, composer: string) {
+    if (!('mediaSession' in navigator) || typeof MediaMetadata === 'undefined') return
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title,
+        artist: composer || 'OpenPiano',
+        album: 'OpenPiano',
+      })
+    } catch {
+      // Ignore environments without MediaMetadata support.
+    }
   }
 
   private tick() {
