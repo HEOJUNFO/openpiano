@@ -89,7 +89,7 @@ Add the published [`openpiano`](https://www.npmjs.com/package/openpiano) npm pac
 }
 ```
 
-Or start the Streamable HTTP endpoint at `http://127.0.0.1:4177/mcp` via `npx -y openpiano mcp --http`, search pieces with `npx -y openpiano pieces chopin`, or open `https://openpiano.net/?mcp=1` (`npx -y openpiano open`) to bridge the hosted browser tab to your local MCP server.
+Or start the Streamable HTTP endpoint at `http://127.0.0.1:4177/mcp` via `npx -y openpiano mcp --http`, launch OpenPiano as a standalone Chrome app window with `npx -y openpiano app` (or `npx -y openpiano mcp --http --app`), search pieces with `npx -y openpiano pieces chopin`, or open `https://openpiano.net/?mcp=1` (`npx -y openpiano open`) to bridge the hosted browser tab to your local MCP server.
 
 ## Local 4K Video Export
 

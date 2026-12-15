@@ -27,7 +27,7 @@ OpenPiano automatically registers all eight tools via `document.modelContext.reg
 ### 2. Official CLI & External MCP Server (`openpiano` on npm)
 - **Zero-clone stdio transport:** `npx -y openpiano` (or `pnpm mcp` inside a local checkout)
 - **Streamable HTTP transport:** `npx -y openpiano mcp --http` -> `http://127.0.0.1:4177/mcp`
-- **CLI shortcuts:** `npx -y openpiano pieces <query>`, `npx -y openpiano play "Dm9 | G13 | Cmaj9"`, `npx -y openpiano open`
+- **CLI shortcuts:** `npx -y openpiano app` (Chrome standalone app window), `npx -y openpiano pieces <query>`, `npx -y openpiano play "Dm9 | G13 | Cmaj9"`, `npx -y openpiano open`
 - **Browser bridge:** Loopback WebSocket at `ws://127.0.0.1:4177/ws`. Open `https://openpiano.net/?mcp=1` to pair the hosted web app with your local MCP server (tabs on `localhost` / `127.0.0.1` auto-connect unless `?mcp=off` is set).
 - **MCP Resources:** `openpiano://state`, `openpiano://library`, `openpiano://guide/composing`
 - **MCP Prompts:** `play-chord-progression`, `compose-piano-piece`

@@ -132,10 +132,11 @@ Install nothing and add the published [`openpiano`](https://www.npmjs.com/packag
 }
 ```
 
-Then open [https://openpiano.net/?mcp=1](https://openpiano.net/?mcp=1) (or run `npx -y openpiano open`) to link the live 3D piano to your local MCP bridge on `ws://127.0.0.1:4177/ws`. You can also search the library or play chords straight from your terminal:
+Then launch OpenPiano as a standalone chromeless Chrome app window with `npx -y openpiano app` (or open [https://openpiano.net/?mcp=1](https://openpiano.net/?mcp=1) in any browser) to link the live 3D piano to your local MCP bridge on `ws://127.0.0.1:4177/ws`. You can also search the library or play chords straight from your terminal:
 
 ```sh
-npx -y openpiano mcp --http                      # Streamable HTTP at http://127.0.0.1:4177/mcp
+npx -y openpiano app --size 1440x860             # Standalone Chrome app window (no tab/URL bar)
+npx -y openpiano mcp --http --app                # Start Streamable HTTP MCP + open standalone app
 npx -y openpiano pieces chopin nocturne          # Search all 332 classical works
 npx -y openpiano play "Dm9 | G13 | Cmaj9"        # Play a chord progression on a connected tab
 ```
