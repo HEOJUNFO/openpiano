@@ -60,6 +60,7 @@ export function resolveBridgeUrl(loc?: {
   if (!loc) return undefined
   const params = new URLSearchParams(loc.search)
   const raw = params.get('mcp')?.trim()
+  const bridgeHost = isLoopbackHost(loc.hostname) ? loc.hostname : '127.0.0.1'
   if (raw != null) {
     const lower = raw.toLowerCase()
     if (lower === '0' || lower === 'off' || lower === 'false' || lower === 'no') return undefined
@@ -67,11 +68,11 @@ export function resolveBridgeUrl(loc?: {
     if (lower.startsWith('ws://') || lower.startsWith('wss://')) return parseLoopbackWsUrl(raw)
     if (/^\d{1,5}$/.test(raw)) {
       const port = Number(raw)
-      if (port >= 1 && port <= 65535) return `ws://127.0.0.1:${port}/ws`
+      if (port >= 1 && port <= 65535) return `ws://${bridgeHost}:${port}/ws`
       return undefined
     }
     if (lower === '' || lower === '1' || lower === 'true' || lower === 'on') {
-      return `ws://127.0.0.1:${DEFAULT_MCP_BRIDGE_PORT}/ws`
+      return `ws://${bridgeHost}:${DEFAULT_MCP_BRIDGE_PORT}/ws`
     }
   }
   if (!isLoopbackHost(loc.hostname)) return undefined
@@ -80,7 +81,7 @@ export function resolveBridgeUrl(loc?: {
     const scheme = loc.protocol === 'https:' ? 'wss:' : 'ws:'
     return `${scheme}//${loc.host}/ws`
   }
-  return `ws://127.0.0.1:${DEFAULT_MCP_BRIDGE_PORT}/ws`
+  return `ws://${bridgeHost}:${DEFAULT_MCP_BRIDGE_PORT}/ws`
 }
 
 function makeTabId(): string {
@@ -229,7 +230,11 @@ export function connectMcpBridge(tools: AgentTool[], options: BridgeOptions = {}
     })
   }
 
-  const onFocusChange = () => {
+  const onBlur = () => {
+    if (!closed && state === 'connected') sendStatus()
+  }
+
+  const onFocusOrVisible = () => {
     if (closed) return
     if (state === 'connected') {
       sendStatus()
@@ -251,18 +256,18 @@ export function connectMcpBridge(tools: AgentTool[], options: BridgeOptions = {}
       return
     }
     listenersAttached = true
-    window.addEventListener('focus', onFocusChange)
-    window.addEventListener('blur', onFocusChange)
-    document.addEventListener('visibilitychange', onFocusChange)
+    window.addEventListener('focus', onFocusOrVisible)
+    window.addEventListener('blur', onBlur)
+    document.addEventListener('visibilitychange', onFocusOrVisible)
   }
   const detachListeners = () => {
     if (!listenersAttached || typeof window === 'undefined' || typeof document === 'undefined') {
       return
     }
     listenersAttached = false
-    window.removeEventListener('focus', onFocusChange)
-    window.removeEventListener('blur', onFocusChange)
-    document.removeEventListener('visibilitychange', onFocusChange)
+    window.removeEventListener('focus', onFocusOrVisible)
+    window.removeEventListener('blur', onBlur)
+    document.removeEventListener('visibilitychange', onFocusOrVisible)
   }
 
   attachListeners()

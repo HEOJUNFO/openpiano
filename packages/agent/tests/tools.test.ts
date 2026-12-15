@@ -475,14 +475,31 @@ test('resolveBridgeUrl respects query overrides and loopback safety', () => {
     }),
     'ws://127.0.0.1:4555/ws',
   )
+  assert.equal(
+    resolveBridgeUrl({
+      hostname: '[::1]',
+      host: '[::1]:4200',
+      protocol: 'http:',
+      port: '4200',
+      search: '?mcp=4200',
+    }),
+    'ws://[::1]:4200/ws',
+  )
 })
 
-test('Tools reject prototype property keys, non-finite seek values, and accept short numeric piece IDs', async () => {
+test('Tools reject prototype property keys, non-finite seek values, boolean coercion, and accept short numeric piece IDs', async () => {
   const { call } = desk()
   const protoCam = await call('configure_player', { camera: 'constructor' })
   assert.equal(protoCam.ok, false)
   const protoCam2 = await call('configure_player', { camera: '__proto__' })
   assert.equal(protoCam2.ok, false)
+
+  const boolVel = await call('play_notes', { notes: ['C4'], velocity: true })
+  assert.equal(boolVel.ok, false)
+  const emptyTime = await call('play_music', {
+    notes: [{ pitch: 'C4', time: '', duration: 1 }],
+  })
+  assert.equal(emptyTime.ok, false)
 
   await call('play_piece', { id: '088' })
   const infSeek = await call('control_playback', { action: 'seek', seconds: Infinity })

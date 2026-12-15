@@ -1,6 +1,7 @@
 import {
   buildChordSketch,
   buildNotesSketch,
+  findPiece,
   formatPitch,
   parseAbc,
   parseChord,
@@ -101,104 +102,118 @@ const message = (error: unknown, fallback: string) =>
   error instanceof Error && error.message ? error.message : fallback
 const round = (value: number) => Math.round(value * 10) / 10
 
-function normalizeVelocity(raw: unknown, fallback: number): number | string {
+const MAX_PEDALS = 20000
+const MAX_MIDI_BASE64_CHARS = 20_000_000
+const MAX_TIMELINE_SECONDS = 268_000
+
+function readFiniteNumber(raw: unknown): number | undefined {
+  return typeof raw === 'number' && Number.isFinite(raw) ? raw : undefined
+}
+
+function normalizeVelocity(raw: unknown, fallback: number, label = '`velocity`'): number | string {
   if (raw == null) return fallback
-  let v = Number(raw)
-  if (v > 1 && v <= 127) v /= 127
-  if (!(v > 0 && v <= 1)) return '`velocity` must be from 0 to 1 (or MIDI 1 to 127).'
+  const num = readFiniteNumber(raw)
+  if (num == null) return `${label} must be a number from 0 to 1 (or MIDI 1 to 127).`
+  const v = num > 1 && num <= 127 ? num / 127 : num
+  if (!(v > 0 && v <= 1)) return `${label} must be from 0 to 1 (or MIDI 1 to 127).`
   return v
 }
 
-/** Read the `notes` input of `play_music`. The result is the tones, or the text of the first fault. */
-function readMusicNotes(input: Record<string, unknown>): Tone[] | string {
-  const list = input.notes
-  if (!Array.isArray(list) || !list.length) return '`notes` must be a list with one note or more.'
-  if (list.length > 20000) return '`notes` can have a maximum of 20,000 notes.'
+function readTimingScale(input: Record<string, unknown>): number | string {
   const beats = input.unit === 'beats'
   if (input.unit != null && !beats && input.unit !== 'seconds') {
     return '`unit` must be "seconds" or "beats".'
   }
-  const tempo = input.tempo == null ? 120 : Number(input.tempo)
-  if (!(tempo >= 10 && tempo <= 400)) return '`tempo` must be from 10 to 400.'
-  const scale = beats ? 60 / tempo : 1
+  const tempo = input.tempo == null ? 120 : readFiniteNumber(input.tempo)
+  if (tempo == null || tempo < 10 || tempo > 400) return '`tempo` must be from 10 to 400.'
+  return beats ? 60 / tempo : 1
+}
+
+function readTimeSpan(
+  item: Record<string, unknown>,
+  scale: number,
+  at: string,
+): { time: number; duration: number } | string {
+  const time = readFiniteNumber(item.time)
+  const duration = readFiniteNumber(item.duration)
+  if (time == null || time < 0 || time * scale > MAX_TIMELINE_SECONDS) {
+    return `${at}.time must be 0 or more and within range.`
+  }
+  if (duration == null || duration <= 0 || (time + duration) * scale > MAX_TIMELINE_SECONDS) {
+    return `${at}.duration must be more than 0 and within range.`
+  }
+  return { time: time * scale, duration: duration * scale }
+}
+
+/** Read the `notes` input of `play_music`. The result is the tones, or the text of the first fault. */
+function readMusicNotes(input: Record<string, unknown>, scale: number): Tone[] | string {
+  const list = input.notes
+  if (!Array.isArray(list) || !list.length) return '`notes` must be a list with one note or more.'
+  if (list.length > 20000) return '`notes` can have a maximum of 20,000 notes.'
   const tones: Tone[] = []
   for (const [index, item] of list.entries()) {
     const at = `notes[${index}]`
     if (!item || typeof item !== 'object') return `${at} must be an object.`
     const note = item as Record<string, unknown>
+    if (typeof note.pitch !== 'string' && typeof note.pitch !== 'number') {
+      return `${at}.pitch must be a note name ("C4") or whole number from 21 to 108.`
+    }
     let pitch: number
-    if (typeof note.pitch === 'string') {
-      try {
-        pitch = parsePitch(note.pitch)
-      } catch (err) {
-        return `${at}.pitch: ${message(err, 'invalid pitch.')}`
-      }
-    } else {
-      pitch = Number(note.pitch)
-      if (!Number.isInteger(pitch) || pitch < 21 || pitch > 108) {
-        return `${at}.pitch must be a whole number from 21 to 108. Middle C is 60.`
-      }
+    try {
+      pitch = parsePitch(note.pitch)
+    } catch (err) {
+      return `${at}.pitch: ${message(err, 'invalid pitch.')}`
     }
-    const time = Number(note.time)
-    const duration = Number(note.duration)
-    let velocity = note.velocity == null ? 0.7 : Number(note.velocity)
-    if (!(time >= 0) || !Number.isFinite(time) || time * scale > MAX_TIMELINE_SECONDS) {
-      return `${at}.time must be 0 or more and within range.`
-    }
-    if (
-      !(duration > 0) ||
-      !Number.isFinite(duration) ||
-      (time + duration) * scale > MAX_TIMELINE_SECONDS
-    ) {
-      return `${at}.duration must be more than 0 and within range.`
-    }
-    // Many writers send the MIDI range from 1 to 127.
-    if (velocity > 1 && velocity <= 127) velocity /= 127
-    if (!(velocity > 0 && velocity <= 1)) return `${at}.velocity must be from 0 to 1.`
+    const span = readTimeSpan(note, scale, at)
+    if (typeof span === 'string') return span
+    const velocity = normalizeVelocity(note.velocity, 0.7, `${at}.velocity`)
+    if (typeof velocity === 'string') return velocity
     if (note.hand != null && note.hand !== 'left' && note.hand !== 'right') {
       return `${at}.hand must be "left" or "right".`
     }
-    const tone: Tone = { pitch, time: time * scale, duration: duration * scale, velocity }
+    const tone: Tone = { pitch, time: span.time, duration: span.duration, velocity }
     if (note.hand) tone.staff = note.hand === 'left' ? 1 : 0
     tones.push(tone)
   }
   return tones
 }
 
-const MAX_PEDALS = 20000
-const MAX_MIDI_BASE64_CHARS = 20_000_000
-const MAX_TIMELINE_SECONDS = 268_000
-
 function readMusicPedals(
   input: Record<string, unknown>,
+  scale: number,
 ): { time: number; duration: number }[] | string {
   if (input.pedals == null) return []
   if (!Array.isArray(input.pedals)) return '`pedals` must be a list of { time, duration } objects.'
   if (input.pedals.length > MAX_PEDALS) {
     return `\`pedals\` can have a maximum of ${MAX_PEDALS.toLocaleString()} entries.`
   }
-  const beats = input.unit === 'beats'
-  const tempo = input.tempo == null ? 120 : Number(input.tempo)
-  const scale = beats ? 60 / tempo : 1
   const out: { time: number; duration: number }[] = []
   for (const [index, item] of input.pedals.entries()) {
     if (!item || typeof item !== 'object') return `pedals[${index}] must be an object.`
-    const p = item as Record<string, unknown>
-    const time = Number(p.time)
-    const duration = Number(p.duration)
-    if (!(time >= 0) || !Number.isFinite(time) || time * scale > MAX_TIMELINE_SECONDS) {
-      return `pedals[${index}].time must be a finite number within range.`
-    }
-    if (
-      !(duration > 0) ||
-      !Number.isFinite(duration) ||
-      (time + duration) * scale > MAX_TIMELINE_SECONDS
-    ) {
-      return `pedals[${index}].duration must be more than 0 and within range.`
-    }
-    out.push({ time: time * scale, duration: duration * scale })
+    const span = readTimeSpan(item as Record<string, unknown>, scale, `pedals[${index}]`)
+    if (typeof span === 'string') return span
+    out.push(span)
   }
   return out
+}
+
+/** Shared `find_pieces` result builder used by both WebMCP and local MCP adapters. */
+export function findPiecesResult(
+  catalogue: readonly Piece[],
+  input: Record<string, unknown>,
+): ToolResult {
+  const limit = Math.min(20, Math.max(1, Math.round(Number(input.limit) || 8)))
+  const found = searchPieces(catalogue, String(input.query ?? ''))
+  return {
+    ok: true,
+    total: found.length,
+    pieces: found.slice(0, limit).map((piece) => ({
+      id: piece.path,
+      title: piece.title,
+      composer: piece.composer,
+      minutes: round(piece.seconds / 60),
+    })),
+  }
 }
 
 function readMidi(text: string): Uint8Array | string {
@@ -520,7 +535,7 @@ export function agentTools(port: PlayerPort): AgentTool[] {
       playing: state.playing,
       ...(state.camera != null ? { camera: state.camera } : {}),
       ...(state.speed != null ? { speed: state.speed } : {}),
-      ...(state.volume != null ? { volume: round(state.volume * 10) / 10 } : {}),
+      ...(state.volume != null ? { volume: Math.round(state.volume * 100) / 100 } : {}),
       ...(state.hands != null ? { hands: state.hands } : {}),
       ...(state.cinema != null ? { cinema: state.cinema } : {}),
     }
@@ -540,6 +555,20 @@ export function agentTools(port: PlayerPort): AgentTool[] {
       warnings,
       ...(wanted && !started ? { sound: HELD } : {}),
     }
+  }
+
+  const loadAndStart = async (
+    bytes: Uint8Array,
+    filename: string,
+    composer: string,
+    autoplay: boolean,
+    warnings: string[] = [],
+    extra: Record<string, unknown> = {},
+  ): Promise<ToolResult> => {
+    const file = new File([bytes as BlobPart], filename + '.mid', { type: 'audio/midi' })
+    const loaded = await port.load(file, composer)
+    if (loaded.error) return fail(loaded.error)
+    return start(autoplay, [...warnings, ...loaded.warnings], extra)
   }
 
   const byName = (name: string): ToolDefinition => {
@@ -600,11 +629,7 @@ export function agentTools(port: PlayerPort): AgentTool[] {
           hand: input.hand as 'left' | 'right' | undefined,
           title,
         })
-        const bytes = writeMidi(sketch)
-        const file = new File([bytes as BlobPart], sketch.title + '.mid', { type: 'audio/midi' })
-        const loaded = await port.load(file, '')
-        if (loaded.error) return fail(loaded.error)
-        return start(input.autoplay !== false, loaded.warnings, {
+        return loadAndStart(writeMidi(sketch), sketch.title, '', input.autoplay !== false, [], {
           played_notes: pitches.map(formatPitch),
           style,
         })
@@ -661,11 +686,7 @@ export function agentTools(port: PlayerPort): AgentTool[] {
           sustain: typeof input.sustain === 'boolean' ? input.sustain : true,
           title,
         })
-        const bytes = writeMidi(sketch)
-        const file = new File([bytes as BlobPart], sketch.title + '.mid', { type: 'audio/midi' })
-        const loaded = await port.load(file, '')
-        if (loaded.error) return fail(loaded.error)
-        return start(input.autoplay !== false, loaded.warnings, {
+        return loadAndStart(writeMidi(sketch), sketch.title, '', input.autoplay !== false, [], {
           chords: voiced.map((c) => ({ symbol: c.symbol, notes: c.names })),
           style,
         })
@@ -692,9 +713,11 @@ export function agentTools(port: PlayerPort): AgentTool[] {
             return fail(message(error, 'The ABC text could not be read.'))
           }
         } else if (given[0] === 'notes') {
-          const tones = readMusicNotes(input)
+          const scale = readTimingScale(input)
+          if (typeof scale === 'string') return fail(scale)
+          const tones = readMusicNotes(input, scale)
           if (typeof tones === 'string') return fail(tones)
-          const pedals = readMusicPedals(input)
+          const pedals = readMusicPedals(input, scale)
           if (typeof pedals === 'string') return fail(pedals)
           bytes = writeMidi({ title, tones, pedals })
         } else {
@@ -702,38 +725,25 @@ export function agentTools(port: PlayerPort): AgentTool[] {
           if (typeof midi === 'string') return fail(midi)
           bytes = midi
         }
-        const file = new File([bytes as BlobPart], (title || 'Agent score') + '.mid', {
-          type: 'audio/midi',
-        })
-        const loaded = await port.load(file, composer)
-        if (loaded.error) return fail(loaded.error)
-        return start(input.autoplay !== false, [...warnings, ...loaded.warnings])
+        return loadAndStart(
+          bytes,
+          title || 'Agent score',
+          composer,
+          input.autoplay !== false,
+          warnings,
+        )
       },
     },
     {
       ...byName('find_pieces'),
       async run(input) {
-        const limit = Math.min(20, Math.max(1, Math.round(Number(input.limit) || 8)))
-        const found = searchPieces(port.pieces, String(input.query ?? ''))
-        return {
-          ok: true,
-          total: found.length,
-          pieces: found.slice(0, limit).map((piece) => ({
-            id: piece.path,
-            title: piece.title,
-            composer: piece.composer,
-            minutes: round(piece.seconds / 60),
-          })),
-        }
+        return findPiecesResult(port.pieces, input)
       },
     },
     {
       ...byName('play_piece'),
       async run(input) {
-        const rawId = String(input.id ?? '').trim()
-        const piece = port.pieces.find(
-          (p) => p.path === rawId || p.path === `classics/${rawId}.mid`,
-        )
+        const piece = findPiece(port.pieces, String(input.id ?? ''))
         if (!piece) return fail('No piece has this `id`. Call `find_pieces` to get a valid `id`.')
         const loaded = await port.load(piece)
         if (loaded.error) return fail(loaded.error)

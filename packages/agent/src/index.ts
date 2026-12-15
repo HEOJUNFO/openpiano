@@ -1,4 +1,4 @@
-export { agentTools, CAMERA_VIEWS, toolDefinitions } from './tools'
+export { agentTools, CAMERA_VIEWS, findPiecesResult, toolDefinitions } from './tools'
 export type {
   AgentTool,
   CameraView,
