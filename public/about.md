@@ -16,7 +16,7 @@ OpenPiano is organized as a modular TypeScript pnpm workspace running locally in
 
 - **`@openpiano/score`**: Parses Standard MIDI Files (format 0 and 1), ABC notation, named chord progressions, and timed note lists into a unified score with sustain pedal spans.
 - **`@openpiano/fingering`**: Dynamic-programming two-hand fingering planner running in a dedicated Web Worker. Evaluates hand span ergonomics, thumb crossings, black-key avoidance, and inter-hand separation.
-- **`@openpiano/motion`**: Computes upright key and hammer action mechanics, minimum-jerk chord-cluster wrist splines, collision-free two-hand inverse kinematics, and music-aware Film camera cuts.
+- **`@openpiano/motion`**: Computes upright key and hammer action mechanics, minimum-jerk chord-cluster wrist splines, collision-free two-hand inverse kinematics, and music-aware Auto camera cuts.
 - **`@openpiano/stage`**: WebGL 2 renderer with dual-quaternion hand skinning, dynamic cloth sleeves, rotated Vogel-disk soft shadows, glossy key-top hand reflections, depth-of-field bokeh, halation bloom, and subtle studio grain.
 - **`@openpiano/audio`**: Progressively streamed 48 kHz 16-bit stereo lossless FLAC sample engine (Accurate-Salamander Grand Piano V6.3, 16 velocity layers, 3-layer sympathetic release resonances, mechanical key/pedal noises) with identical live and offline export DSP.
 - **`@openpiano/agent` & `@openpiano/mcp`**: Eight structured tools exposed via WebMCP (`document.modelContext`), `window.openPiano`, and Node.js MCP (stdio + Streamable HTTP).

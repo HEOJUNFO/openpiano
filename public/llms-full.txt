@@ -84,7 +84,7 @@ Control playback transport.
 
 ### `configure_player`
 Adjust camera, playback speed, audio volume, hand visibility, or widescreen framing.
-- `camera`: `"auto"` (Film) | `"treble"` | `"bass"` | `"touch"` (Key level) | `"level"` (Action) | `"intimate"` (Overhead) | `"pov"` (First Person).
+- `camera`: `"auto"` (Auto) | `"treble"` | `"bass"` | `"touch"` (Key level) | `"level"` (Action) | `"intimate"` (Overhead) | `"pov"` (First Person).
 - `speed`: `0.25` to `2.0`.
 - `volume`: `0` to `1`.
 - `muted`: `boolean`.

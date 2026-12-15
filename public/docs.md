@@ -18,7 +18,7 @@ Complete guide to the OpenPiano player, keyboard shortcuts, local 4K video expor
 | `Left` / `Right` | Seek backward or forward 5 seconds                                                  |
 | `Home`           | Return to the start of the piece                                                    |
 | `L`              | Open or close the 332-piece library search                                          |
-| `C`              | Cycle camera angles (Film, Treble, Bass, Key level, Action, Overhead, First person) |
+| `C`              | Cycle camera angles (Auto, Treble, Bass, Key level, Action, Overhead, First person) |
 | `H`              | Show or hide hands (keys and hammers remain animated)                               |
 | `W`              | Toggle 16:9 full height and 21:9 cinema frame                                       |
 | `N` / `P`        | Next piece, or restart / previous piece                                             |

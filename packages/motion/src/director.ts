@@ -3,7 +3,7 @@ import { ease, limit, type Strike } from './action'
 
 export type View = 'auto' | Angle
 export const labels: Record<View, string> = {
-  auto: 'Film',
+  auto: 'Auto',
   treble: 'Treble',
   bass: 'Bass',
   touch: 'Key level',

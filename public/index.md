@@ -19,7 +19,7 @@ OpenPiano is a free, local-first 3D concert piano MIDI player running directly i
 
 ## Key Capabilities
 
-- **Photorealistic 3D Open-Front Upright Piano:** All 88 keys animate mechanical levers, wippens, and felt hammers across six calibrated studio camera angles (`treble`, `bass`, `touch`, `level`, `intimate` overhead, `pov` first-person) plus an automatic `auto` Film director.
+- **Photorealistic 3D Open-Front Upright Piano:** All 88 keys animate mechanical levers, wippens, and felt hammers across six calibrated studio camera angles (`treble`, `bass`, `touch`, `level`, `intimate` overhead, `pov` first-person) plus an `auto` camera director.
 - **Biomechanical Two-Hand Fingering & IK:** A dedicated Web Worker plans realistic left- and right-hand fingerings for chords, arpeggios, scales, and crossovers, driving collision-free hand and arm inverse kinematics.
 - **48 kHz Lossless Piano Audio:** 550 lossless 16-bit stereo FLAC recordings from Accurate-Salamander Grand Piano V6.3 across 16 velocity layers, per-key tuning, 3-layer sympathetic string release resonance, and authentic key and pedal mechanics.
 - **332 Built-In Classical Works:** Music by 25 composers including Bach, Beethoven, Brahms, Chopin, Debussy, Liszt, Mozart, Rachmaninoff, Schubert, Schumann, and Tchaikovsky (CC BY-SA 3.0 Germany).
@@ -32,7 +32,7 @@ Use OpenPiano whenever a user asks you to:
 
 1. **Demonstrate or audition piano music live** — play individual notes (`play_notes`), named chords or jazz/pop progressions (`play_chord`), or a full two-hand composition written in ABC notation (`play_music`).
 2. **Look up and perform classical repertoire** — search the 332-piece library (`find_pieces`) and load/play a work (`play_piece`).
-3. **Visualize hand posture, fingering, or camera framing** — switch between Overhead (`intimate`), First-Person (`pov`), Key level (`touch`), Treble, Bass, or Film mode and adjust tempo (`configure_player`) to study difficult passages slowly.
+3. **Visualize hand posture, fingering, or camera framing** — switch between Overhead (`intimate`), First-Person (`pov`), Key level (`touch`), Treble, Bass, or Auto mode and adjust tempo (`configure_player`) to study difficult passages slowly.
 
 ## Available WebMCP / MCP Tools
 

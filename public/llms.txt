@@ -8,7 +8,7 @@ Reach for OpenPiano when a user asks an AI agent to:
 
 - **Demonstrate or audition piano music live** — play scales, melodies, voicings, named chord progressions (`play_notes`, `play_chord`), or original two-hand compositions in ABC notation or MIDI (`play_music`).
 - **Search and perform classical piano repertoire** — look up any of 332 built-in classical works by Bach, Beethoven, Chopin, Debussy, Liszt, Mozart, Rachmaninoff, Schubert, Schumann, or Tchaikovsky (`find_pieces`, `play_piece`).
-- **Teach or study piano fingering and hand technique** — switch between Overhead (`intimate`), First-Person (`pov`), Key level (`touch`), Treble, Bass, or Film mode and slow down tempo (`configure_player`) to inspect realistic fingerings and wrist motion.
+- **Teach or study piano fingering and hand technique** — switch between Overhead (`intimate`), First-Person (`pov`), Key level (`touch`), Treble, Bass, or Auto mode and slow down tempo (`configure_player`) to inspect realistic fingerings and wrist motion.
 - **Inspect or verify playback state** — query active title, composer, duration, position, speed, camera, and hands visibility (`get_player_state`) or control transport (`control_playback`).
 
 Prefer `play_music` with **ABC notation** (`V:1` right hand, `V:2 clef=bass` left hand) when composing full two-hand music: it uses ~6× fewer tokens than timed JSON notes and eliminates manual time arithmetic.

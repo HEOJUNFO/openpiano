@@ -24,7 +24,7 @@ Nothing leaves your machine. MIDI parsing, fingering planning, audio synthesis, 
 
 ## Highlights
 
-- **Open-front upright mechanics.** All 88 keys drive individual levers, wippens, and felt hammers across six calibrated studio camera angles, plus an automatic **Film** director that cuts with the phrasing, pitch range, and rests of the music.
+- **Open-front upright mechanics.** All 88 keys drive individual levers, wippens, and felt hammers across six calibrated studio camera angles, plus an automatic **Auto** camera mode that cuts with the phrasing, pitch range, and rests of the music.
 - **Biomechanical two-hand fingering.** A dynamic-programming fingering solver runs in a Web Worker to assign natural left- and right-hand fingers across chords, scales, and arpeggios, feeding smooth wrist splines and collision-free hand inverse kinematics.
 - **48 kHz lossless studio piano audio.** Powered by 550 lossless 16-bit stereo FLAC recordings from Accurate-Salamander Grand Piano V6.3 across 16 velocity layers, per-key tuning, three-layer sympathetic string release resonances, and chromatic key and pedal mechanics.
 - **332 classical works built in.** Browse works by 25 composers including Bach, Beethoven, Brahms, Chopin, Debussy, Liszt, Mozart, Rachmaninoff, Schubert, Schumann, and Tchaikovsky.
@@ -83,7 +83,7 @@ Open the local URL Vite prints. OpenPiano loads a familiar piece (such as _Für 
 | `Left` / `Right` | Seek backward or forward 5 seconds                                                          |
 | `Home`           | Jump back to the start                                                                      |
 | `L`              | Open the 332-piece library search                                                           |
-| `C`              | Cycle cameras (`Film`, `Treble`, `Bass`, `Key level`, `Action`, `Overhead`, `First person`) |
+| `C`              | Cycle cameras (`Auto`, `Treble`, `Bass`, `Key level`, `Action`, `Overhead`, `First person`) |
 | `H`              | Show or hide the hands (keys and hammers keep moving)                                       |
 | `W`              | Toggle 16:9 full height and 21:9 cinema frame                                               |
 | `N` / `P`        | Next piece, or restart / previous piece                                                     |

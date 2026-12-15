@@ -161,7 +161,7 @@ export function createRadioGroup<T extends string>(
         icon.dataset.lucide = 'clapperboard'
         tile.append(icon)
         b.append(tile)
-        b.title = 'Change cameras with the music'
+        b.title = 'Switch cameras automatically with the music'
       }
     }
     b.append(items[key])
