@@ -6,6 +6,7 @@ node_modules
 dist
 dist-types
 exports
+docs
 reports
 research_notes
 *.log
