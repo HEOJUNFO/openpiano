@@ -19,7 +19,7 @@ Prefer `play_music` with **ABC notation** (`V:1` right hand, `V:2 clef=bass` lef
 - [Documentation, Shortcuts & WebMCP / MCP Reference](https://openpiano.net/docs): Full guide to keyboard shortcuts, camera views, local 4K video export, and all eight WebMCP/MCP tools
 - [About OpenPiano](https://openpiano.net/about): System architecture, biomechanical fingering solver, 48 kHz audio engine, and classical repertoire credits
 - [Privacy Policy](https://openpiano.net/privacy): Local-first guarantee — MIDI files and exported videos never leave the browser
-- [Contact & Attribution](https://openpiano.net/contact): Support email (`hello@openpiano.net`), bug reporting guidelines, and license credits
+- [Contact & Attribution](https://openpiano.net/contact): GitHub (`github.com/qiao`), X (`x.com/xueqiaoxu`), bug reporting guidelines, and license credits
 
 ## Markdown & Machine-Readable Endpoints
 

@@ -30,4 +30,4 @@ In-browser WebMCP tools execute strictly inside your active tab. When you explic
 
 ## 5. Contact
 
-Questions about privacy can be sent to **hello@openpiano.net** or via [https://openpiano.net/contact](https://openpiano.net/contact).
+Questions about privacy can be sent via [github.com/qiao](https://github.com/qiao), [x.com/xueqiaoxu](https://x.com/xueqiaoxu), or [https://openpiano.net/contact](https://openpiano.net/contact).

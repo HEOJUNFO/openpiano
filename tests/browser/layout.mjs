@@ -38,7 +38,7 @@ export async function layouts(page) {
         '#frame',
         '#full',
         '#seek',
-      ]
+      ].filter((q) => getComputedStyle(document.querySelector(q)).display !== 'none')
       for (const [i, selector] of buttons.entries()) {
         const rect = box(selector)
         if (

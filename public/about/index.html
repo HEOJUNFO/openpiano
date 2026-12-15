@@ -50,21 +50,16 @@
             "name": "OpenPiano",
             "url": "https://openpiano.net/",
             "logo": "https://openpiano.net/icon-512.png",
-            "email": "hello@openpiano.net",
             "contactPoint": {
               "@type": "ContactPoint",
-              "email": "hello@openpiano.net",
               "contactType": "customer support",
               "url": "https://openpiano.net/contact"
             },
-            "address": {
-              "@type": "PostalAddress",
-              "addressLocality": "San Francisco",
-              "addressRegion": "CA",
-              "postalCode": "94107",
-              "addressCountry": "US"
-            },
-            "sameAs": ["https://github.com/qiao/openpiano"]
+            "sameAs": [
+              "https://github.com/qiao/openpiano",
+              "https://github.com/qiao",
+              "https://x.com/xueqiaoxu"
+            ]
           }
         ]
       }
@@ -167,6 +162,38 @@
           Streamable HTTP for external Model Context Protocol (MCP) clients.
         </li>
       </ol>
+
+      <h2>Connect an AI Agent via MCP</h2>
+      <p>
+        OpenPiano supports both external <strong>Model Context Protocol (MCP)</strong> clients
+        (Claude Desktop, Claude Code, Cursor, Antigravity, and others) and in-browser
+        <strong>WebMCP</strong>, giving AI agents eight tools to play notes, chord progressions, ABC
+        compositions, or any of the 332 built-in classical pieces live on the 3D piano.
+      </p>
+      <p>
+        Add the zero-clone
+        <a href="https://www.npmjs.com/package/openpiano" target="_blank" rel="noopener noreferrer"
+          ><code>openpiano</code></a
+        >
+        CLI to your MCP client configuration:
+      </p>
+      <pre><code>{
+  "mcpServers": {
+    "openpiano": {
+      "command": "npx",
+      "args": ["-y", "openpiano"]
+    }
+  }
+}</code></pre>
+      <p>
+        Then open <a href="/?mcp=1"><code>https://openpiano.net/?mcp=1</code></a> in your browser
+        (or launch a chromeless standalone window with <code>npx -y openpiano app</code>) to bridge
+        the live piano over local loopback (<code>ws://127.0.0.1:4177/ws</code>). Prefer Streamable
+        HTTP? Run <code>npx -y openpiano mcp --http</code> locally, or point any remote MCP client
+        at <code>https://openpiano.net/mcp</code> for catalog discovery and prompts. See the
+        <a href="/docs">Docs &amp; MCP reference</a> for all eight tool schemas and ABC notation
+        examples.
+      </p>
 
       <h2>Built-In Classical Repertoire</h2>
       <p>

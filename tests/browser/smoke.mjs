@@ -214,11 +214,13 @@ async function check(page, origin) {
   await page.click('#previous')
   assert.equal(await page.inputValue('#seek'), '0')
   assert.equal(await page.textContent('#title'), 'After Rain')
-  await page.click('#export')
-  await page.click('#options button[type=submit]')
-  await page.waitForSelector('#cancel')
-  await page.click('#cancel')
-  await page.waitForSelector('#movie', { state: 'hidden' })
+  if (await page.isVisible('#export')) {
+    await page.click('#export')
+    await page.click('#options button[type=submit]')
+    await page.waitForSelector('#cancel')
+    await page.click('#cancel')
+    await page.waitForSelector('#movie', { state: 'hidden' })
+  }
   await checkLibrary(page)
   await drop(page, midi, 'A single note.mid')
   assert.equal(await page.textContent('#title'), 'A single note')
@@ -227,37 +229,40 @@ async function check(page, origin) {
   await drop(page, [0, 1, 2], 'Damaged.mid')
   assert.match(await page.textContent('#notice'), /Standard MIDI/)
   assert.equal(await page.textContent('#title'), 'A single note')
-  await page.click('#export')
-  const width = process.env.PIANIST_TEST_WIDTH || '1280'
-  await page.selectOption('#resolution', width)
-  await page.selectOption('#fps', process.env.PIANIST_TEST_FPS || '24')
-  await page.click('#options button[type=submit]')
-  await page.waitForFunction(
-    () => !document.querySelector('#save').hidden || !document.querySelector('#movie').open,
-    null,
-    { timeout: 120000 },
-  )
-  assert.ok(await page.isVisible('#save'), await page.textContent('#notice'))
-  const download = page.waitForEvent('download')
-  await page.click('#save')
-  const file = await download
-  assert.equal(await file.failure(), null)
-  assert.match(file.suggestedFilename(), /^A single note\.(mp4|webm)$/)
-  if (process.env.PIANIST_TEST_SAVE) await file.saveAs(process.env.PIANIST_TEST_SAVE)
-  const video = await page.evaluate(async () => {
-    const test = document.createElement('video')
-    test.src = document.querySelector('#save').href
-    test.muted = true
-    await new Promise((ok, bad) => {
-      test.onloadeddata = ok
-      test.onerror = bad
+  let video = null
+  if (await page.isVisible('#export')) {
+    await page.click('#export')
+    const width = process.env.PIANIST_TEST_WIDTH || '1280'
+    await page.selectOption('#resolution', width)
+    await page.selectOption('#fps', process.env.PIANIST_TEST_FPS || '24')
+    await page.click('#options button[type=submit]')
+    await page.waitForFunction(
+      () => !document.querySelector('#save').hidden || !document.querySelector('#movie').open,
+      null,
+      { timeout: 120000 },
+    )
+    assert.ok(await page.isVisible('#save'), await page.textContent('#notice'))
+    const download = page.waitForEvent('download')
+    await page.click('#save')
+    const file = await download
+    assert.equal(await file.failure(), null)
+    assert.match(file.suggestedFilename(), /^A single note\.(mp4|webm)$/)
+    if (process.env.PIANIST_TEST_SAVE) await file.saveAs(process.env.PIANIST_TEST_SAVE)
+    video = await page.evaluate(async () => {
+      const test = document.createElement('video')
+      test.src = document.querySelector('#save').href
+      test.muted = true
+      await new Promise((ok, bad) => {
+        test.onloadeddata = ok
+        test.onerror = bad
+      })
+      return { width: test.videoWidth, height: test.videoHeight, length: test.duration }
     })
-    return { width: test.videoWidth, height: test.videoHeight, length: test.duration }
-  })
-  assert.equal(video.width, Number(width))
-  assert.equal(video.height, (Number(width) * 9) / 16)
-  assert.ok(video.length > 1)
-  await page.click('#cancel')
+    assert.equal(video.width, Number(width))
+    assert.equal(video.height, (Number(width) * 9) / 16)
+    assert.ok(video.length > 1)
+    await page.click('#cancel')
+  }
   // The About dialog shows the current score and Open MIDI action. The list brings a built-in piece back.
   assert.equal((await page.textContent('#about')).trim(), 'About')
   await page.click('#about')

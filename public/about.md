@@ -21,6 +21,25 @@ OpenPiano is organized as a modular TypeScript pnpm workspace running locally in
 - **`@openpiano/audio`**: Progressively streamed 48 kHz 16-bit stereo lossless FLAC sample engine (Accurate-Salamander Grand Piano V6.3, 16 velocity layers, 3-layer sympathetic release resonances, mechanical key/pedal noises) with identical live and offline export DSP.
 - **`@openpiano/agent` & `@openpiano/mcp`**: Eight structured tools exposed via WebMCP (`document.modelContext`), `window.openPiano`, and Node.js MCP (stdio + Streamable HTTP).
 
+## Connect an AI Agent via MCP
+
+OpenPiano supports external **Model Context Protocol (MCP)** clients (Claude Desktop, Claude Code, Cursor, Antigravity, and others) as well as in-browser **WebMCP**, exposing eight tools to play notes, named chord progressions, ABC compositions, or any of the 332 classical pieces live on the 3D piano.
+
+Add the zero-clone [`openpiano`](https://www.npmjs.com/package/openpiano) CLI to your MCP client config:
+
+```json
+{
+  "mcpServers": {
+    "openpiano": {
+      "command": "npx",
+      "args": ["-y", "openpiano"]
+    }
+  }
+}
+```
+
+Then open `https://openpiano.net/?mcp=1` in your browser (or launch a standalone window with `npx -y openpiano app`) to link the live piano over local loopback (`ws://127.0.0.1:4177/ws`). For Streamable HTTP, run `npx -y openpiano mcp --http`, or connect directly to `https://openpiano.net/mcp` for remote catalog discovery and prompts. See [Docs & MCP](https://openpiano.net/docs) for full tool schemas.
+
 ## Built-In Classical Repertoire
 
 OpenPiano includes 332 verified classical piano works across 25 composers, including Bach, Beethoven, Brahms, Chopin, Debussy, Haydn, Liszt, Mendelssohn, Mozart, Rachmaninoff, Schubert, Schumann, and Tchaikovsky. Sequences are sourced from Bernd Krueger's Classical Piano MIDI Page (`http://www.piano-midi.de`) under CC BY-SA 3.0 Germany, with all underlying compositions in the public domain worldwide.

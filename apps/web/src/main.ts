@@ -126,6 +126,22 @@ button('about').onclick = () => {
   if (player.score) player.stop()
   detailsDialog.showModal()
 }
+{
+  const copyMcp = button('copyMcp')
+  let resetTimer = 0
+  copyMcp.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(el('mcpSnippet').textContent ?? '')
+      copyMcp.textContent = 'Copied'
+      clearTimeout(resetTimer)
+      resetTimer = window.setTimeout(() => {
+        copyMcp.textContent = 'Copy'
+      }, 1800)
+    } catch {
+      copyMcp.textContent = 'Copy failed'
+    }
+  }
+}
 document.querySelectorAll<HTMLButtonElement>('[data-close]').forEach((btn) => {
   const dlg = btn.closest('dialog')
   if (dlg && dlg.id !== 'movie') btn.onclick = () => dlg.close()

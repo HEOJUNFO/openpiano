@@ -4,7 +4,7 @@
 
 Please do not open a public GitHub issue for security vulnerabilities.
 
-Instead, email **hello@openpiano.net** with:
+Instead, report it privately via [GitHub Security Advisories](https://github.com/qiao/openpiano/security/advisories/new) or message **@xueqiaoxu** on [X](https://x.com/xueqiaoxu) with:
 
 - A description of the vulnerability and its potential impact.
 - Clear steps to reproduce (or a proof-of-concept payload / MIDI file / API request).

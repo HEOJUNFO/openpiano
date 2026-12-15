@@ -7,8 +7,7 @@
     "description": "Query OpenPiano's 332 verified classical piano MIDI works, 25 composers, service health, and WebMCP/MCP tool metadata. Versioned via URL path (/api/v1) with a minimum 180-day deprecation window signaled by RFC 9745 Deprecation and RFC 8594 Sunset headers. Standard RateLimit headers are included on every response, and all error responses return structured JSON with error codes and resolution hints.",
     "contact": {
       "name": "OpenPiano",
-      "url": "https://openpiano.net/contact",
-      "email": "hello@openpiano.net"
+      "url": "https://openpiano.net/contact"
     },
     "license": {
       "name": "CC BY-SA 3.0 DE (MIDI catalog metadata)",

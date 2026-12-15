@@ -2,7 +2,7 @@
 
 > Canonical URL: https://openpiano.net/
 > Documentation: https://openpiano.net/docs
-> Contact: hello@openpiano.net
+> Contact: https://openpiano.net/contact (github.com/qiao · x.com/xueqiaoxu)
 > Updated: 2026-12-15
 
 ## Overview

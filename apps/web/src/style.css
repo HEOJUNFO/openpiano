@@ -1196,7 +1196,8 @@ dialog {
   overflow-wrap: anywhere;
 }
 #details {
-  width: min(464px, calc(100vw - 36px));
+  width: min(476px, calc(100vw - 36px));
+  padding: 20px 22px 18px;
 }
 .about-brand {
   display: flex;
@@ -1220,23 +1221,23 @@ dialog {
   color: var(--text);
 }
 #details .buttons {
-  margin-top: 14px;
+  margin-top: 12px;
 }
 #details footer {
-  margin-top: 16px;
+  margin-top: 12px;
   gap: 8px 13px;
 }
 #details footer a {
   font-size: 12px;
 }
 .about-specs {
-  margin: 16px 0 0;
-  padding: 14px 0;
+  margin: 12px 0 0;
+  padding: 11px 0;
   border-top: 1px solid var(--hairline);
   border-bottom: 1px solid var(--hairline);
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px 18px;
+  gap: 10px 18px;
 }
 .about-specs dt {
   font-size: 10.5px;
@@ -1251,12 +1252,73 @@ dialog {
   line-height: 1.4;
   color: var(--paper);
 }
-.about-score {
-  margin-top: 16px;
-  padding: 13px 15px;
+.about-score,
+.about-mcp {
+  margin-top: 12px;
+  padding: 11px 14px;
   border: 1px solid var(--hairline);
   border-radius: 12px;
   background: #fff0d606;
+}
+.about-mcp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.about-mcp-head a {
+  font-size: 12px;
+  color: var(--dim);
+  text-decoration: none;
+  transition: color 0.2s;
+}
+.about-mcp-head a:hover {
+  color: var(--amber);
+}
+.about-mcp-desc {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text);
+}
+.about-mcp-desc a {
+  color: var(--amber);
+  text-decoration: none;
+}
+.about-mcp-desc a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.about-mcp-desc code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
+  white-space: nowrap;
+  padding: 1px 5px;
+  border: 1px solid var(--hairline);
+  border-radius: 5px;
+  background: #fff0d60a;
+  color: var(--paper);
+}
+.about-mcp-code {
+  position: relative;
+  margin-top: 8px;
+  padding: 9px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: #05040380;
+}
+.about-mcp-code pre {
+  margin: 0;
+  overflow-x: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--paper);
+}
+.about-mcp-code .copy-link {
+  position: absolute;
+  top: 8px;
+  right: 8px;
 }
 .about-eyebrow {
   display: block;
@@ -1348,7 +1410,7 @@ dialog > p {
   text-decoration: none;
   cursor: default;
 }
-#permalink .copy-link {
+.copy-link {
   flex: none;
   min-height: 28px;
   min-width: 0;
@@ -1358,12 +1420,12 @@ dialog > p {
   font-size: 11.5px;
   color: var(--text);
 }
-#permalink .copy-link:hover {
+.copy-link:hover {
   border-color: var(--amber);
   background: #fff0d612;
   color: var(--amber);
 }
-:root[data-focus='keyboard'] #permalink .copy-link:focus-visible {
+:root[data-focus='keyboard'] .copy-link:focus-visible {
   border-color: var(--amber);
   background: #e5c39318;
   color: var(--amber);

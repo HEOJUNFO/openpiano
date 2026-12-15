@@ -109,22 +109,17 @@
               "width": 512,
               "height": 512
             },
-            "email": "hello@openpiano.net",
             "contactPoint": {
               "@type": "ContactPoint",
-              "email": "hello@openpiano.net",
               "contactType": "customer support",
               "url": "https://openpiano.net/contact",
               "availableLanguage": ["English"]
             },
-            "address": {
-              "@type": "PostalAddress",
-              "addressLocality": "San Francisco",
-              "addressRegion": "CA",
-              "postalCode": "94107",
-              "addressCountry": "US"
-            },
-            "sameAs": ["https://github.com/qiao/openpiano"]
+            "sameAs": [
+              "https://github.com/qiao/openpiano",
+              "https://github.com/qiao",
+              "https://x.com/xueqiaoxu"
+            ]
           },
           {
             "@type": "WebSite",
@@ -386,7 +381,14 @@
           <button class="pill" id="open" aria-label="Open MIDI" title="Open a MIDI file">
             <i data-lucide="upload"></i><span>Open MIDI</span>
           </button>
-          <button class="pill" id="export" aria-label="Export video" title="Export video" disabled>
+          <button
+            class="pill"
+            id="export"
+            aria-label="Export video"
+            title="Export video"
+            disabled
+            hidden
+          >
             <i data-lucide="clapperboard"></i><span>Export video</span>
           </button>
           <span class="header-sep" aria-hidden="true"></span>
@@ -576,8 +578,8 @@
             <dd>Biomechanical fingering &amp; 88-key action</dd>
           </div>
           <div>
-            <dt>Export</dt>
-            <dd>Local 4K video in your browser</dd>
+            <dt>Privacy</dt>
+            <dd>100% local MIDI, zero uploads</dd>
           </div>
           <div>
             <dt>Agents</dt>
@@ -591,6 +593,30 @@
           <p id="credit" hidden></p>
           <div id="permalink" hidden></div>
           <p id="warnings" hidden></p>
+        </section>
+        <section class="about-mcp" aria-labelledby="mcpTitle">
+          <div class="about-mcp-head">
+            <span class="about-eyebrow" id="mcpTitle">Connect an AI agent (MCP)</span>
+            <a href="/docs">Full guide</a>
+          </div>
+          <p class="about-mcp-desc">
+            Add <code>npx -y openpiano</code> to Claude Desktop, Claude Code, Cursor, or any MCP
+            client, then open <a href="/?mcp=1"><code>?mcp=1</code></a> (or run
+            <code>npx -y openpiano app</code>) to bridge this piano.
+          </p>
+          <div class="about-mcp-code">
+            <pre><code id="mcpSnippet">{
+  "mcpServers": {
+    "openpiano": {
+      "command": "npx",
+      "args": ["-y", "openpiano"]
+    }
+  }
+}</code></pre>
+            <button type="button" class="copy-link" id="copyMcp" aria-label="Copy MCP config">
+              Copy
+            </button>
+          </div>
         </section>
         <div class="buttons">
           <button class="secondary" data-open>Open MIDI</button>

@@ -8,18 +8,17 @@ updated: 2026-12-15
 
 # Contact OpenPiano
 
-We welcome bug reports, fingering feedback, GPU compatibility notes, AI agent integration questions, and licensing inquiries.
+Have bug reports, fingering feedback, GPU compatibility notes, AI agent integration questions, or licensing inquiries? Reach out directly on GitHub or X.
 
 ## Direct Contact
 
-- **Email:** hello@openpiano.net
+- **GitHub:** [https://github.com/qiao](https://github.com/qiao) (repository & issues: [https://github.com/qiao/openpiano](https://github.com/qiao/openpiano))
+- **X (Twitter):** [https://x.com/xueqiaoxu](https://x.com/xueqiaoxu)
 - **Website:** https://openpiano.net/
-- **Location:** OpenPiano Project, San Francisco, CA 94107, United States
-- **Typical response time:** Within two business days
 
 ## Helpful Details for Bug Reports
 
-Because OpenPiano runs completely inside your local browser, including these details helps us diagnose issues quickly:
+Because OpenPiano runs completely inside your local browser, including these details helps diagnose issues quickly:
 
 1. Browser name/version and operating system.
 2. Piece name and timestamp where a visual, audio, or fingering issue occurred.
