@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" href="data:," />
+    <title>OpenPiano stage test</title>
+  </head>
+  <body style="background: black; margin: 0">
+    <canvas></canvas>
+    <script type="module">
+      import { createStage } from '/src/instrument/stage'
+      import { planPerformance } from '/src/fingering'
+      import { parseMidi } from '/src/music/midi'
+      const score = parseMidi(
+        await (await fetch('/tests/fixtures/after-rain.mid')).arrayBuffer(),
+        'Demo',
+      )
+      const s = await createStage(document.querySelector('canvas'))
+      s.setNotes(planPerformance(score.notes).notes)
+      await s.ready
+      window.play = s
+    </script>
+  </body>
+</html>

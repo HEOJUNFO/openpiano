@@ -1,0 +1,53 @@
+import classics from './classics.json'
+
+export interface Piece {
+  /** The path of the MIDI file below `public/music`. */
+  path: string
+  /** The full name of the composer. */
+  composer: string
+  title: string
+  /** The length in seconds, with the last release. */
+  seconds: number
+  /** The creator of the MIDI sequence. */
+  author: string
+  /** The canonical source page of the MIDI file. */
+  source: string
+  /** The short license name (e.g. `CC BY-SA 3.0 DE`). */
+  license: string
+  /** The canonical URL of the license text. */
+  licenseUrl: string
+}
+
+const music = (import.meta.env?.BASE_URL ?? '/') + 'music/'
+
+/** The classical pieces, in the order of the composers. */
+export const pieces: Piece[] = classics
+
+/** The paths of very well-known pieces. The player starts with one of them. */
+export const popular: readonly string[] = [
+  'classics/041.mid', // Beethoven: Für Elise
+  'classics/029.mid', // Beethoven: Moonlight Sonata, first movement
+  'classics/141.mid', // Debussy: Clair de lune
+  'classics/088.mid', // Chopin: Nocturne in D-flat major, Op. 27 No. 2
+  'classics/015.mid', // Bach: Prelude and Fugue in C major, WTC Book 1 No. 1, BWV 846
+  'classics/231.mid', // Mozart: Sonata in A major, K. 331: III. Alla turca
+  'classics/192.mid', // Liszt: Liebestraum No. 3
+  'classics/303.mid', // Schumann: Kinderszenen, Op. 15 No. 7: Träumerei
+  'classics/121.mid', // Chopin: Fantaisie-Impromptu in C-sharp minor, Op. 66
+  'classics/103.mid', // Chopin: Prelude in D-flat major, Op. 28 No. 15 (Raindrop)
+  'classics/195.mid', // Liszt: La Campanella
+  'classics/080.mid', // Chopin: Ballade No. 1 in G minor, Op. 23
+  'classics/252.mid', // Rachmaninoff: Prelude in C-sharp minor, Op. 3 No. 2
+  'classics/286.mid', // Schubert: Impromptu in G-flat major, Op. 90 No. 3, D. 899
+]
+
+/**
+ * The piece that the player shows at the start: one of the popular pieces.
+ * `chance` is a number from 0 to 1, where 1 is not included.
+ */
+export function firstPiece(chance = Math.random()): Piece {
+  const path = popular[Math.min(Math.floor(chance * popular.length), popular.length - 1)]
+  return pieces.find((piece) => piece.path === path) ?? pieces[0]
+}
+
+export const pieceUrl = (piece: Piece) => music + piece.path

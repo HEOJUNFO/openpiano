@@ -1,0 +1,1557 @@
+@font-face {
+  font-family: 'DM Sans';
+  src: url('@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 1000;
+  font-display: swap;
+}
+/* This file has an optical size axis. Large text gets finer strokes. */
+@font-face {
+  font-family: Newsreader;
+  src: url('@fontsource-variable/newsreader/files/newsreader-latin-opsz-normal.woff2')
+    format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+}
+:root {
+  font-family: 'DM Sans', system-ui, sans-serif;
+  color: #f4ecdd;
+  color-scheme: dark;
+  background: #050403;
+  --paper: #f5eddf;
+  --amber: #e5c393;
+  --text: #cdc4b4;
+  --dim: #9d9485;
+  --line: #fff0d62e;
+  --hairline: #fff0d61a;
+  --rim: #fff0d652;
+  --glass: #0807064d;
+  --glass-dialog: #08070666;
+  --serif: Newsreader, 'Iowan Old Style', Georgia, serif;
+  --edge: clamp(20px, 3.3vw, 64px);
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+[hidden] {
+  display: none !important;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+input,
+button,
+select,
+a {
+  cursor: pointer;
+}
+a {
+  color: var(--amber);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+button,
+a.primary {
+  font-size: 14px;
+  font-weight: 450;
+  letter-spacing: 0.01em;
+  background: none;
+  border: 0;
+  padding: 0;
+  min-height: 44px;
+  min-width: 40px;
+  gap: 10px;
+  color: var(--paper);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  transition:
+    background 0.2s,
+    color 0.2s,
+    border-color 0.2s,
+    box-shadow 0.2s,
+    transform 0.16s;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+button:not(:disabled):hover,
+button[aria-expanded='true'],
+a:hover {
+  color: var(--amber);
+}
+button:not(:disabled):active {
+  transform: scale(0.96);
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+a:focus-visible {
+  outline: 1.5px solid var(--amber);
+  outline-offset: 4px;
+}
+svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.5;
+  flex-shrink: 0;
+}
+.chrome svg {
+  filter: drop-shadow(0 1px 2px #000b);
+}
+#player {
+  position: relative;
+  height: 100dvh;
+  width: 100%;
+  background: #050403;
+  isolation: isolate;
+  /* No part of the player makes the page scroll. */
+  overflow: hidden;
+  overflow: clip;
+}
+/*
+ * The controls stay out of view until the fonts and the icons are in place. They come into view
+ * in their final positions, thus no control moves while the page loads.
+ */
+.boot .chrome,
+.boot #busy {
+  visibility: hidden;
+  opacity: 0;
+}
+#screen {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+/* Full height: the picture has the height of the window. A narrow window hides its two sides. */
+#scene {
+  height: 100%;
+  aspect-ratio: 16/9;
+  display: block;
+  user-select: none;
+}
+/* Wide frame: a 21:9 band across the window. The top and the bottom of the picture are hidden. */
+.cinema #scene {
+  width: min(100%, 233.3333dvh);
+  height: auto;
+  aspect-ratio: 21/9;
+  object-fit: cover;
+  object-position: 50% 56%;
+}
+/*
+ * A light shade at the top and the bottom of the window keeps the controls legible. The picture
+ * stays in view below the controls.
+ */
+#screen::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    #05040373,
+    #05040333 9%,
+    transparent 20%,
+    transparent 76%,
+    #05040359 89%,
+    #050403a6
+  );
+  transition: opacity 0.5s ease-out;
+}
+.quiet #screen::after {
+  opacity: 0;
+}
+.chrome {
+  position: absolute;
+  left: 0;
+  right: 0;
+  /* A shadow below each text and each icon replaces the dark band of the controls. */
+  text-shadow:
+    0 1px 2px #000a,
+    0 0 12px #0009;
+  opacity: 1;
+  transition: opacity 0.5s ease-out;
+  padding-left: max(env(safe-area-inset-left), var(--edge));
+  padding-right: max(env(safe-area-inset-right), var(--edge));
+}
+header {
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: max(14px, env(safe-area-inset-top)) 28px;
+  pointer-events: none;
+}
+header > * {
+  pointer-events: auto;
+}
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 400 22px/1 var(--serif);
+  letter-spacing: -0.012em;
+  color: var(--paper);
+  text-shadow:
+    0 1px 2px #000a,
+    0 1px 12px #0009;
+  transition: opacity 0.5s ease-out;
+}
+/* The mark is an open-top trio of piano keys with two brass sharps. */
+.mark {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  color: var(--amber);
+  filter: drop-shadow(0 1px 3px #0009);
+}
+.files,
+.buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.files {
+  transition: opacity 0.5s ease-out;
+}
+/*
+ * The header buttons: open a file, export a video, show the score details. Each button of the
+ * controls is a ghost button: a thin outline and no fill.
+ */
+.pill {
+  border: 1px solid var(--rim);
+  min-width: 32px;
+  min-height: 32px;
+  padding-inline: 12px 14px;
+  gap: 7px;
+  border-radius: 999px;
+  font-size: 13px;
+}
+.pill svg {
+  width: 15px;
+  height: 15px;
+}
+.pill:not(:disabled):hover {
+  border-color: var(--amber);
+  background: #fff0d614;
+}
+/* The player bar is one row: playback, title, timeline, then the tools. */
+.transport {
+  bottom: 0;
+  /* The panels of the bar open above the header. */
+  z-index: 3;
+  /* The width of the bar decides which parts fold away. See the container rules below. */
+  container: bar / inline-size;
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 1.5vw, 26px);
+  padding-top: 56px;
+  padding-bottom: max(clamp(16px, 3vh, 34px), env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+.transport > * {
+  pointer-events: auto;
+}
+.timeline {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+time {
+  font: 400 15px/1 var(--serif);
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--paper);
+  min-width: 36px;
+  letter-spacing: 0.01em;
+}
+#elapsed {
+  color: var(--paper);
+}
+#total {
+  text-align: right;
+}
+.track {
+  position: relative;
+  flex: 1;
+  height: 28px;
+  --p: 0%;
+}
+/* The line of the full score, the played part and the knob. */
+.track::before,
+#played,
+.track::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  pointer-events: none;
+}
+.track::before {
+  right: 0;
+  height: 1px;
+  background: #fff2dc73;
+  box-shadow: 0 1px 3px #000c;
+}
+#played {
+  width: var(--p);
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #c7a371, #f3dcb3);
+}
+.track::after {
+  left: var(--p);
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  background: #f7e8cb;
+  box-shadow:
+    0 0 0 4px #e5c3931c,
+    0 0 14px #e5c39373;
+  transition: transform 0.2s;
+}
+.track:hover::after,
+.track:focus-within::after {
+  transform: scale(1.3);
+}
+#seek {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  appearance: none;
+  opacity: 0;
+  z-index: 1;
+}
+#seek::-webkit-slider-thumb {
+  appearance: none;
+  width: 1px;
+  height: 28px;
+}
+.track:has(:focus-visible) {
+  outline: 1.5px solid var(--amber);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+#hoverTime {
+  position: absolute;
+  bottom: calc(100% + 2px);
+  transform: translateX(-50%);
+  font: 400 14px/1 var(--serif);
+  font-variant-numeric: lining-nums tabular-nums;
+  padding: 6px 10px 5px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--glass);
+}
+.playback,
+.tools,
+.sound {
+  flex: none;
+  display: flex;
+  align-items: center;
+}
+.playback {
+  gap: 14px;
+}
+.tools {
+  gap: 8px;
+}
+.sound {
+  gap: 4px;
+}
+#previous {
+  margin-left: -11px;
+}
+/* The speed and the camera are small outline buttons. Each opens a panel above the bar. */
+.chip {
+  min-width: 0;
+  min-height: 36px;
+  padding-inline: 13px;
+  gap: 8px;
+  border: 1px solid var(--rim);
+  border-radius: 999px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--text);
+}
+.chip svg {
+  width: 17px;
+  height: 17px;
+}
+.chip:not(:disabled):hover,
+.chip[aria-expanded='true'],
+.chip[aria-pressed='true'] {
+  border-color: var(--amber);
+  background: #fff0d614;
+}
+.chip[aria-pressed='true'] {
+  color: var(--amber);
+}
+#speed {
+  min-width: 50px;
+}
+/* A line across the hand shows that the hands are hidden. */
+#hands {
+  position: relative;
+}
+#hands[aria-pressed='false'] {
+  color: var(--dim);
+}
+#hands[aria-pressed='false']::after {
+  content: '';
+  position: absolute;
+  width: 25px;
+  height: 1.5px;
+  border-radius: 1px;
+  background: currentColor;
+  transform: rotate(-45deg);
+}
+#previous svg,
+#next svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+#play {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 1.5px solid var(--amber);
+  color: var(--amber);
+  box-shadow: 0 1px 6px #0006;
+}
+#play:not(:disabled):hover {
+  color: #f8e3bd;
+  background: #e5c3931f;
+}
+#play svg {
+  fill: currentColor;
+}
+#play .lucide-play {
+  margin-left: 3px;
+}
+#volume {
+  margin: 0;
+  width: clamp(72px, 7cqw, 112px);
+  height: 28px;
+  appearance: none;
+  background: transparent;
+  transition:
+    width 0.25s,
+    opacity 0.25s;
+}
+#volume::-webkit-slider-runnable-track {
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--paper) var(--v, 85%), #fff2dc4a var(--v, 85%));
+}
+#volume::-webkit-slider-thumb {
+  height: 11px;
+  width: 11px;
+  margin-top: -4.5px;
+  appearance: none;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 0 10px #e5c39366;
+}
+#volume::-moz-range-progress {
+  background: var(--paper);
+  height: 2px;
+}
+#volume::-moz-range-track {
+  background: #fff2dc4a;
+  height: 2px;
+}
+#volume::-moz-range-thumb {
+  background: var(--paper);
+  border: 0;
+  width: 11px;
+  height: 11px;
+}
+#full {
+  margin-left: 4px;
+  margin-right: -10px;
+}
+#play .lucide-pause,
+.playing #play .lucide-play,
+#mute .lucide-volume-x,
+.muted #mute .lucide-volume-2,
+#full .lucide-minimize,
+.wide #full .lucide-maximize {
+  display: none;
+}
+.playing #play .lucide-pause,
+.muted #mute .lucide-volume-x,
+.wide #full .lucide-minimize {
+  display: block;
+}
+/* The title is a button. It opens the list of pieces above the bar. */
+.chooser {
+  flex: 0 1 auto;
+  min-width: 84px;
+  max-width: min(22cqw, 330px);
+}
+.piece {
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  padding-inline: 4px;
+  gap: 4px;
+  font: 400 clamp(18px, 1.4vw, 23px)/1.15 var(--serif);
+  letter-spacing: -0.008em;
+  text-shadow: 0 1px 12px #0009;
+}
+.piece:not(:disabled):active {
+  transform: none;
+}
+.piece .name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.piece svg {
+  width: 14px;
+  height: 14px;
+  color: var(--text);
+}
+#title,
+#composer {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#composer {
+  font:
+    500 10px/1.2 'DM Sans',
+    sans-serif;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+/* The list of pieces is a panel above the title. It has a search field and a list that scrolls. */
+#library {
+  /* The names in the list start at the same position as the title. */
+  left: -15px;
+  right: auto;
+  display: flex;
+  flex-direction: column;
+  width: min(400px, 100vw - 36px);
+  height: min(560px, 100dvh - 150px);
+  padding: 0;
+  overflow: hidden;
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/*
+ * The glass of the panel is a separate layer. Thus the composer headings can blur the rows that
+ * move below them.
+ */
+#library::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+.find {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 16px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--dim);
+  transition:
+    border-color 0.2s,
+    color 0.2s;
+}
+.find:focus-within {
+  border-color: var(--amber);
+  color: var(--amber);
+}
+.find svg {
+  width: 16px;
+  height: 16px;
+}
+#find {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 14px;
+  color: var(--paper);
+  cursor: text;
+}
+#find:focus-visible {
+  outline: none;
+}
+#find::placeholder {
+  color: var(--dim);
+}
+#count {
+  flex: none;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+#pieces {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 8px 10px;
+  scrollbar-width: thin;
+  scrollbar-color: #fff0d633 transparent;
+}
+#pieces h3 {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 -8px 4px;
+  padding: 14px 16px 8px;
+  background: #08070673;
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  border-bottom: 1px solid var(--hairline);
+  font:
+    500 10px/1.2 'DM Sans',
+    sans-serif;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+.work {
+  width: 100%;
+  min-height: 38px;
+  margin-top: 2px;
+  padding: 7px 10px;
+  gap: 16px;
+  justify-content: space-between;
+  align-items: baseline;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  text-align: left;
+  font: 400 15.5px/1.32 var(--serif);
+  letter-spacing: -0.004em;
+  color: var(--paper);
+}
+.work span {
+  flex: 1;
+  min-width: 0;
+}
+.work time {
+  min-width: 0;
+  font:
+    400 12px/1 'DM Sans',
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--dim);
+}
+.work:not(:disabled):hover {
+  background: #fff0d60d;
+  border-color: var(--hairline);
+  color: var(--paper);
+}
+.work:not(:disabled):active {
+  transform: none;
+  background: #fff0d617;
+}
+.work:focus-visible {
+  outline-offset: -2px;
+}
+.work[aria-current] {
+  color: var(--amber);
+  background: #e5c39314;
+  border-color: #e5c3934d;
+}
+.work[aria-current]:not(:disabled):hover {
+  color: var(--amber);
+  background: #e5c3931f;
+  border-color: var(--amber);
+}
+.work[aria-current] time {
+  color: var(--amber);
+}
+#none {
+  margin: 0;
+  padding: 20px 16px;
+  font-size: 14px;
+  color: var(--dim);
+}
+.select {
+  position: relative;
+}
+.pop,
+dialog,
+#notice,
+#busy,
+#hoverTime {
+  -webkit-backdrop-filter: blur(22px);
+  backdrop-filter: blur(22px);
+}
+.pop,
+dialog {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--glass);
+  color: var(--paper);
+  text-shadow:
+    0 1px 2px #000c,
+    0 0 10px #0008;
+  box-shadow: none;
+}
+@keyframes surface-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+.pop:not([hidden]),
+dialog[open] {
+  animation: surface-in 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.pop {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  z-index: 5;
+  width: 312px;
+  max-height: calc(100dvh - 96px);
+  overflow: auto;
+  padding: 14px 12px 10px;
+}
+.pop h3 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0 4px 10px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--hairline);
+  font:
+    500 10px/1 'DM Sans',
+    sans-serif;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+/* A panel of the bar opens above its button. */
+.pop.up {
+  top: auto;
+  bottom: calc(100% + 18px);
+  right: -8px;
+  max-height: calc(100dvh - 150px);
+  padding: 14px 12px 10px;
+}
+#speeds {
+  padding-bottom: 12px;
+}
+#angles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+#angles button {
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 6px;
+  min-width: 0;
+  padding: 5px 5px 7px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--text);
+}
+#angles button[data-key='auto'] {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  text-align: left;
+}
+#angles button[data-key='auto'] .film-preview {
+  width: 36px;
+  flex: none;
+}
+#angles img,
+.film-preview {
+  width: 100%;
+  aspect-ratio: 16/9;
+  border-radius: 5px;
+  object-fit: cover;
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
+}
+.film-preview {
+  display: grid;
+  place-items: center;
+  background: #050403;
+  color: var(--amber);
+}
+.film-preview svg {
+  width: 16px;
+}
+#angles button:hover {
+  background: #fff0d60d;
+  border-color: var(--hairline);
+  color: var(--paper);
+}
+#angles button[aria-checked='true'] {
+  color: var(--amber);
+  background: #e5c39312;
+  border-color: #e5c39340;
+}
+#angles button[aria-checked='true'] img,
+#angles button[aria-checked='true'] .film-preview {
+  outline: 1px solid var(--amber);
+}
+.segments {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+.segments button {
+  min-width: 0;
+  min-height: 34px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.segments button:not(:disabled):hover {
+  border-color: var(--line);
+  background: #fff0d60d;
+  color: var(--paper);
+}
+.segments button[aria-checked='true'] {
+  border-color: var(--amber);
+  background: #e5c3931a;
+  color: var(--amber);
+}
+#busy,
+#drop,
+#notice {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+}
+#notice,
+#busy {
+  padding: 10px 20px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--glass);
+  font-size: 13.5px;
+  max-width: 90vw;
+}
+#notice {
+  bottom: clamp(104px, 14dvh, 150px);
+  border-radius: 12px;
+  text-align: center;
+  line-height: 1.5;
+}
+#busy {
+  top: 47%;
+  transition: opacity 0.5s ease-out;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  white-space: nowrap;
+}
+/* Three bars rise and fall while the piano loads. */
+#busy .meter {
+  width: 3px;
+  height: 14px;
+  margin-inline: 8px;
+  border-radius: 2px;
+  background: var(--amber);
+  box-shadow:
+    -6px 0 0 -0.5px #e5c39399,
+    6px 0 0 -0.5px #e5c39399;
+  animation: pulse 0.9s ease-in-out infinite alternate;
+}
+@keyframes pulse {
+  from {
+    transform: scaleY(0.45);
+  }
+}
+#drop {
+  inset: 14px;
+  transform: none;
+  background: #07060573;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border: 1px dashed var(--amber);
+  border-radius: 14px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  pointer-events: none;
+}
+#drop svg {
+  width: 44px;
+  height: 44px;
+  color: var(--amber);
+  margin-bottom: 20px;
+  stroke-width: 1.1;
+}
+h2 {
+  font: 400 23px/1.2 var(--serif);
+  letter-spacing: -0.015em;
+  margin: 0;
+  text-wrap: balance;
+}
+p {
+  font-size: 14px;
+  color: var(--text);
+  line-height: 1.55;
+}
+dialog {
+  padding: 24px 24px 20px;
+  width: min(420px, calc(100vw - 36px));
+  background: var(--glass-dialog);
+  overflow-wrap: anywhere;
+}
+dialog::backdrop {
+  background: #04030240;
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+}
+dialog .close {
+  position: absolute;
+  right: 14px;
+  top: 14px;
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  color: var(--dim);
+}
+dialog .close svg {
+  width: 17px;
+  height: 17px;
+}
+dialog .close:not(:disabled):hover {
+  border-color: var(--rim);
+  background: #fff0d610;
+  color: var(--amber);
+}
+dialog h2 {
+  padding-right: 36px;
+}
+dialog > p {
+  margin: 8px 0 0;
+  color: var(--text);
+}
+#credit {
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: var(--dim);
+}
+#credit a {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+}
+#credit a:hover {
+  color: var(--amber);
+  text-decoration-color: var(--amber);
+}
+#warnings {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid #e5c39338;
+  border-radius: 8px;
+  background: #e5c3930d;
+  color: var(--text);
+  font-size: 13px;
+}
+#options {
+  margin-top: 16px;
+  border-top: 1px solid var(--hairline);
+}
+dialog label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 13.5px;
+  color: var(--text);
+}
+dialog select {
+  appearance: none;
+  -webkit-appearance: none;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--rim);
+  border-radius: 999px;
+  padding: 7px 32px 7px 14px;
+  background: transparent
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23cdc4b4' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+    no-repeat right 11px center;
+  color: var(--paper);
+  max-width: 65%;
+  transition:
+    border-color 0.2s,
+    background-color 0.2s,
+    color 0.2s;
+}
+dialog select:hover,
+dialog select:focus-visible {
+  border-color: var(--amber);
+  background-color: #fff0d610;
+}
+dialog select option {
+  background: #0e0c0a;
+  color: #f5eddf;
+}
+.buttons {
+  margin-top: 20px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.primary,
+.secondary,
+a.primary {
+  padding-inline: 18px;
+  border-radius: 999px;
+  min-height: 36px;
+  font-size: 13px;
+}
+.primary,
+a.primary {
+  border: 1.5px solid var(--amber);
+  background: #e5c3931c;
+  color: var(--amber);
+  font-weight: 500;
+}
+.primary:not(:disabled):hover,
+a.primary:hover {
+  border-color: #f5dbb0;
+  background: #e5c39330;
+  color: #f8e3bd;
+}
+.primary svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.75;
+}
+.secondary {
+  border: 1px solid var(--rim);
+  color: var(--text);
+}
+.secondary:not(:disabled):hover {
+  border-color: var(--amber);
+  background: #fff0d610;
+  color: var(--amber);
+}
+footer {
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid var(--hairline);
+  display: flex;
+  gap: 18px;
+}
+footer a {
+  font-size: 12.5px;
+  color: var(--dim);
+  text-decoration: none;
+  transition: color 0.2s;
+}
+footer a:hover {
+  color: var(--amber);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+#exportHint {
+  margin: 12px 0 0;
+  font-size: 12.5px;
+  color: var(--dim);
+}
+#encoding {
+  margin-top: 18px;
+}
+progress {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 3px;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #fff2dc26;
+}
+progress::-webkit-progress-bar {
+  background: #fff2dc26;
+  border-radius: 999px;
+}
+progress::-webkit-progress-value {
+  background: linear-gradient(90deg, #c7a371, #f3dcb3);
+  border-radius: 999px;
+}
+progress::-moz-progress-bar {
+  background: linear-gradient(90deg, #c7a371, #f3dcb3);
+  border-radius: 999px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pop:not([hidden]),
+  dialog[open] {
+    animation: none;
+  }
+}
+/*
+ * During the play the buttons and the player bar go out of view when the pointer is still.
+ * The brand stays in view, at a lower level.
+ */
+.quiet .transport,
+.quiet .files {
+  opacity: 0;
+}
+.quiet .identity {
+  opacity: 0.72;
+}
+.quiet .chrome,
+.quiet .chrome > *,
+.quiet header * {
+  pointer-events: none;
+}
+.quiet #screen {
+  cursor: none;
+}
+/*
+ * The bar is short in a narrow window. The rules below use the width of the bar without its
+ * side margins. First the volume slider folds away. It opens when the pointer is on the button.
+ */
+@container bar (max-width: 1100px) {
+  .sound #volume {
+    width: 0;
+    opacity: 0;
+  }
+  .sound:hover #volume,
+  .sound:focus-within #volume {
+    width: 84px;
+    opacity: 1;
+  }
+}
+/* Then the camera button shows only its icon. */
+@container bar (max-width: 1000px) {
+  #angleName {
+    display: none;
+  }
+  #camera {
+    min-width: 40px;
+    padding-inline: 0;
+    border-color: transparent;
+  }
+}
+/* Then the groups come nearer. */
+@container bar (max-width: 900px) {
+  .timeline {
+    gap: 10px;
+  }
+  .playback {
+    gap: 8px;
+  }
+  .tools {
+    gap: 4px;
+  }
+}
+/* A short bar shows the times only above the pointer on the timeline. */
+@container bar (max-width: 780px) {
+  .timeline time {
+    display: none;
+  }
+}
+/* The shortest bar has no button for the wide frame. The key W stays. */
+@container bar (max-width: 600px) {
+  #frame {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .transport {
+    gap: 10px;
+    padding-top: 44px;
+  }
+}
+@media (max-width: 600px) {
+  :root {
+    --edge: 18px;
+  }
+  header {
+    padding-top: max(12px, env(safe-area-inset-top));
+  }
+  .identity {
+    font-size: 20px;
+    gap: 8px;
+  }
+  .mark {
+    width: 20px;
+    height: 20px;
+  }
+  /* A narrow window shows only the icons of the header buttons. A finger needs a larger target. */
+  .pill span {
+    display: none;
+  }
+  .pill {
+    width: 36px;
+    min-height: 36px;
+    padding: 0;
+  }
+  .pop {
+    width: min(304px, calc(100vw - 36px));
+  }
+  #play {
+    width: 46px;
+    height: 46px;
+  }
+  .transport {
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+  #notice {
+    width: max-content;
+  }
+  dialog {
+    padding: 27px 20px 20px;
+  }
+}
+/* A tall window puts the title, the timeline, the playback buttons and the tools in a column. */
+@media (orientation: portrait) and (min-height: 541px) {
+  #player {
+    --space: clamp(6px, 2.25dvh, 26px);
+  }
+  #player:not(.wide) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  /* In the full-screen state the picture fills the window and the column is on the picture. */
+  #player.wide #screen::after {
+    background: linear-gradient(
+      #05040373,
+      #05040333 7%,
+      transparent 16%,
+      transparent 46%,
+      #050403b3 70%,
+      #050403eb
+    );
+  }
+  #player:not(.wide) .chrome {
+    position: relative;
+  }
+  #player:not(.wide) header {
+    grid-row: 1;
+    padding-bottom: 12px;
+  }
+  #player:not(.wide) #screen {
+    position: relative;
+    inset: auto;
+    overflow: visible;
+  }
+  #player:not(.wide) #screen::before {
+    content: '';
+    position: absolute;
+    inset: -35% -15%;
+    z-index: -1;
+    background: var(--poster) center/cover no-repeat;
+    filter: blur(45px);
+    opacity: 0.3;
+    pointer-events: none;
+    mask-image: linear-gradient(transparent, black 30%, black 67%, transparent);
+  }
+  #player:not(.wide) #scene {
+    width: 100%;
+    height: auto;
+    max-height: 100%;
+    object-fit: contain;
+  }
+  #player.cinema:not(.wide) #scene {
+    object-fit: cover;
+  }
+  #player:not(.wide) #screen::after {
+    display: none;
+  }
+  #player .transport {
+    flex-direction: column;
+    gap: var(--space);
+    padding-top: 0;
+    padding-bottom: max(21px, env(safe-area-inset-bottom));
+  }
+  /* The list of pieces uses the width of the bar and covers the controls. */
+  #player .chooser {
+    order: -1;
+    position: static;
+    max-width: 100%;
+  }
+  #player #library {
+    left: 12px;
+    right: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    width: auto;
+    max-width: 480px;
+    height: min(560px, 100dvh - 84px);
+  }
+  /*
+   * The title has space for two lines and for the composer. Thus the bar has the same height
+   * for each piece, and the picture does not move when a piece loads.
+   */
+  #player .piece {
+    --name: clamp(26px, 7.8vw, 37px);
+    align-items: center;
+    min-height: calc(2.3 * var(--name) + 20px);
+    padding-inline: 10px;
+    gap: 6px;
+    font-size: var(--name);
+    letter-spacing: -0.02em;
+  }
+  /* A long title uses a smaller size and a maximum of two lines. */
+  #player .piece.long {
+    font-size: clamp(19px, 5.6vw, 28px);
+    letter-spacing: -0.012em;
+  }
+  #player #title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    text-align: center;
+    text-wrap: balance;
+  }
+  #player #composer {
+    font-size: 11px;
+  }
+  #player .timeline {
+    flex: none;
+    width: min(100%, 580px);
+  }
+  #player .timeline time {
+    display: block;
+  }
+  #player #frame {
+    display: inline-flex;
+  }
+  #player .playback {
+    order: 1;
+    gap: clamp(24px, 8vw, 54px);
+  }
+  #player #previous,
+  #player #next {
+    margin: 0;
+    min-width: 46px;
+  }
+  #player #play {
+    height: clamp(54px, 8dvh, 72px);
+    width: auto;
+    aspect-ratio: 1;
+  }
+  #player #play svg {
+    height: 24px;
+    width: 24px;
+  }
+  #player .tools {
+    order: 2;
+    position: relative;
+    width: min(100%, 580px);
+    gap: 8px;
+    padding-top: clamp(7px, 1.55dvh, 18px);
+    border-top: 1px solid var(--line);
+  }
+  /* The panels use the width of the tools row, so that they stay in the window. */
+  #player .tools .select {
+    position: static;
+  }
+  #player .pop.up {
+    left: 0;
+    right: 0;
+    bottom: calc(100% + 8px);
+    margin-inline: auto;
+  }
+  #player .sound {
+    flex: 1;
+    min-width: 0;
+  }
+  #player .sound #volume {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+    max-width: 200px;
+    opacity: 1;
+  }
+  #player #full {
+    margin: 0 0 0 auto;
+  }
+  #player #notice {
+    bottom: auto;
+    top: 12%;
+    width: max-content;
+  }
+}
+/* A phone has no space for the volume slider. The mute button stays. */
+@media (orientation: portrait) and (max-width: 480px) and (min-height: 541px) {
+  #player .tools {
+    justify-content: space-between;
+  }
+  #player .sound {
+    flex: none;
+  }
+  #player .sound #volume {
+    display: none;
+  }
+  #player #full {
+    margin: 0;
+  }
+}
+/* A narrow phone has no space for the frame button. */
+@media (orientation: portrait) and (max-width: 380px) and (min-height: 541px) {
+  #player .tools {
+    gap: 4px;
+  }
+  #player #frame {
+    display: none;
+  }
+}
+@media (orientation: portrait) and (max-height: 700px) and (min-height: 541px) {
+  #player {
+    --space: 7px;
+  }
+  #player .transport {
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  #player .piece {
+    --name: 25px;
+  }
+  #player .piece.long {
+    font-size: 19px;
+  }
+  #player #play {
+    height: 50px;
+  }
+}
+@media (max-height: 540px) {
+  .chrome {
+    --edge: 19px;
+  }
+  header {
+    padding-block: 8px 20px;
+  }
+  .identity {
+    font-size: 20px;
+  }
+  .mark {
+    width: 20px;
+    height: 20px;
+  }
+  .pill {
+    min-height: 30px;
+  }
+  .pop {
+    max-height: calc(100dvh - 60px);
+  }
+  .pop.up {
+    bottom: calc(100% + 8px);
+    max-height: calc(100dvh - 64px);
+  }
+  .transport {
+    padding-block: 26px max(7px, env(safe-area-inset-bottom));
+  }
+  .piece {
+    font-size: 17px;
+    min-height: 36px;
+    gap: 2px;
+  }
+  #composer {
+    font-size: 9px;
+  }
+  /* The list stays below the header buttons. */
+  #library {
+    height: calc(100dvh - 106px);
+  }
+  .find {
+    margin-top: 2px;
+  }
+  #find {
+    height: 38px;
+  }
+  .playback {
+    gap: 6px;
+  }
+  .playback button,
+  .tools button {
+    min-width: 36px;
+    min-height: 36px;
+  }
+  #play {
+    width: 38px;
+    height: 38px;
+  }
+  #play svg {
+    width: 16px;
+    height: 16px;
+  }
+  .chip {
+    min-height: 32px;
+    padding-inline: 10px;
+  }
+  #speed {
+    min-width: 44px;
+  }
+  .track {
+    height: 22px;
+  }
+  #notice {
+    bottom: 68px;
+    width: max-content;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

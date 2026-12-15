@@ -1,0 +1,42 @@
+Piano recordings
+
+Salamander Grand Piano V3 by Alexander Holm.
+Creative Commons Attribution 3.0 Unported (CC BY 3.0).
+https://creativecommons.org/licenses/by/3.0/
+Original recordings
+https://archive.org/details/SalamanderGrandPianoV3
+FLAC edition and sample map by kinwie, with tuning by Markus Fiedler
+https://github.com/sfzinstruments/SalamanderGrandPiano/tree/3382bf9496bba2486f5ab0de55a264d1dfc38404
+
+This app uses six velocity layers. We trimmed and faded the recordings,
+adjusted their levels, and encoded them as stereo MP3 files at 44.1 kHz.
+We combined the key release and pedal sounds in one file. The player
+adjusts the pitch, shapes the release and adds room reflections.
+
+Classical pieces
+
+The 332 classical piano MIDI files come from the Classical Piano MIDI Page
+by Bernd Krueger.
+Author: Bernd Krueger
+Source: http://www.piano-midi.de
+License: Creative Commons Attribution-ShareAlike 3.0 Germany (CC BY-SA 3.0 DE)
+https://creativecommons.org/licenses/by-sa/3.0/de/deed.en
+
+All 332 MIDI files are redistributed unmodified with their original author
+and edition headers intact. All 25 classical composers died in or before 1943,
+so the underlying compositions are in the public domain worldwide.
+
+Per-file license ledger:
+/music/classics/LICENSES.tsv
+License notice:
+/licenses/piano-midi.txt
+
+Suggested credit for audio and video exports
+
+Piano samples from Salamander Grand Piano V3 by Alexander Holm.
+Edited for playback. CC BY 3.0, https://creativecommons.org/licenses/by/3.0/
+https://archive.org/details/SalamanderGrandPianoV3
+
+If exporting a built-in classical piece, also include:
+MIDI sequence by Bernd Krueger (http://www.piano-midi.de),
+CC BY-SA 3.0 DE, https://creativecommons.org/licenses/by-sa/3.0/de/deed.en

@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#080909" />
+    <link rel="icon" type="image/svg+xml" href="/mark.svg?v=3" />
+    <title>OpenPiano · MIDI player</title>
+    <link rel="preload" href="/stage/upright/treble.webp?v=17" as="image" crossorigin="anonymous" />
+    <link
+      rel="preload"
+      href="/node_modules/@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin="anonymous"
+    />
+    <link
+      rel="preload"
+      href="/node_modules/@fontsource-variable/newsreader/files/newsreader-latin-opsz-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin="anonymous"
+    />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main id="player" class="pending boot">
+      <div id="screen">
+        <canvas
+          id="scene"
+          width="1280"
+          height="720"
+          aria-label="A pianist plays an upright piano with the front panel removed"
+        ></canvas>
+      </div>
+
+      <header class="chrome">
+        <div class="identity">
+          <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+            <path
+              d="M5 7.5V22a3.5 3.5 0 0 0 3.5 3.5h15A3.5 3.5 0 0 0 27 22V7.5"
+              stroke="currentColor"
+              stroke-width="1.9"
+              stroke-linecap="round"
+            />
+            <rect x="9.9" y="6" width="3.8" height="11.5" rx="1.2" fill="currentColor" />
+            <rect x="18.3" y="6" width="3.8" height="11.5" rx="1.2" fill="currentColor" />
+            <path d="M11.8 18.2v7.2M20.2 18.2v7.2" stroke="currentColor" stroke-width="1.5" />
+          </svg>
+          OpenPiano
+        </div>
+        <div class="files">
+          <input type="file" accept=".mid,.midi,.kar,audio/midi,audio/x-midi" id="file" hidden />
+          <button class="pill" id="open" aria-label="Open MIDI" title="Open a MIDI file">
+            <i data-lucide="upload"></i><span>Open MIDI</span>
+          </button>
+          <button class="pill" id="export" aria-label="Export video" title="Export video" disabled>
+            <i data-lucide="clapperboard"></i><span>Export video</span>
+          </button>
+          <button class="pill" id="about" aria-label="Score details" title="Score details">
+            <i data-lucide="info"></i><span>Score details</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="transport chrome">
+        <div class="playback">
+          <button id="previous" aria-label="Previous piece" title="Previous piece (P)">
+            <i data-lucide="skip-back"></i>
+          </button>
+          <button id="play" aria-label="Play" title="Play (Space)" disabled>
+            <i data-lucide="play"></i><i data-lucide="pause"></i>
+          </button>
+          <button id="next" aria-label="Next piece" title="Next piece (N)">
+            <i data-lucide="skip-forward"></i>
+          </button>
+        </div>
+        <div class="select chooser">
+          <button
+            class="piece"
+            id="score"
+            aria-controls="library"
+            aria-expanded="false"
+            title="Choose a piece (L)"
+          >
+            <span class="name"><span id="title"></span><i data-lucide="chevrons-up-down"></i></span>
+            <span id="composer" hidden></span>
+          </button>
+          <div class="pop up" id="library" role="group" aria-label="Pieces" hidden>
+            <label class="find">
+              <i data-lucide="search"></i>
+              <input
+                id="find"
+                type="search"
+                placeholder="Find a composer or a piece"
+                aria-label="Find a composer or a piece"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <span id="count"></span>
+            </label>
+            <div id="pieces"></div>
+            <p id="none" hidden>No piece matches.</p>
+          </div>
+        </div>
+        <div class="timeline">
+          <time id="elapsed">0:00</time>
+          <div class="track">
+            <span id="played"></span>
+            <input
+              id="seek"
+              type="range"
+              aria-label="Seek"
+              min="0"
+              max="100"
+              value="0"
+              step="0.001"
+            />
+            <output id="hoverTime" hidden></output>
+          </div>
+          <time id="total">0:00</time>
+        </div>
+        <div class="tools">
+          <div class="select">
+            <button class="chip" id="speed" aria-controls="speeds" aria-expanded="false">
+              <span id="rateName">1×</span>
+            </button>
+            <div class="pop up" id="speeds" role="group" aria-labelledby="rateTitle" hidden>
+              <h3 id="rateTitle">Speed</h3>
+              <div id="rates" class="segments" role="radiogroup" aria-labelledby="rateTitle"></div>
+            </div>
+          </div>
+          <div class="select">
+            <button class="chip" id="camera" aria-controls="cameras" aria-expanded="false">
+              <i data-lucide="video"></i><span id="angleName">Film</span>
+            </button>
+            <div class="pop up" id="cameras" role="group" aria-labelledby="angleTitle" hidden>
+              <h3 id="angleTitle">Camera</h3>
+              <div id="angles" role="radiogroup" aria-labelledby="angleTitle"></div>
+            </div>
+          </div>
+          <button id="hands" aria-label="Hands" aria-pressed="true">
+            <i data-lucide="hand"></i>
+          </button>
+          <div class="sound">
+            <button id="mute" aria-label="Mute" title="Mute (M)">
+              <i data-lucide="volume-2"></i><i data-lucide="volume-x"></i>
+            </button>
+            <input
+              id="volume"
+              aria-label="Volume"
+              type="range"
+              min="0"
+              max="1"
+              step="0.01"
+              value="0.85"
+            />
+          </div>
+          <button class="chip" id="frame" aria-pressed="false">21:9</button>
+          <button id="full" aria-label="Full screen" title="Full screen (F)">
+            <i data-lucide="maximize"></i><i data-lucide="minimize"></i>
+          </button>
+        </div>
+      </div>
+
+      <div id="drop" hidden>
+        <i data-lucide="file-music"></i>
+        <h2>Drop your MIDI file</h2>
+        <p>The file stays on this device.</p>
+      </div>
+      <div id="notice" role="status" aria-live="polite" hidden></div>
+      <div id="busy" role="status">
+        <span class="meter"></span><span id="status">Preparing the piano</span>
+      </div>
+      <dialog id="details" aria-labelledby="detailTitle">
+        <button aria-label="Close" class="close" data-close><i data-lucide="x"></i></button>
+        <h2 id="detailTitle">Score</h2>
+        <p id="caption"></p>
+        <p id="credit" hidden></p>
+        <p id="warnings" hidden></p>
+        <div class="buttons">
+          <button class="secondary" data-open>Open MIDI</button>
+        </div>
+        <footer>
+          <a href="/music/credits.txt" target="_blank" rel="noopener">Music credits</a
+          ><a href="/stage/credits.txt" target="_blank" rel="noopener">Model credits</a>
+        </footer>
+      </dialog>
+
+      <dialog id="movie" aria-labelledby="exportTitle">
+        <button class="close" data-close aria-label="Close"><i data-lucide="x"></i></button>
+        <h2 id="exportTitle">Export video</h2>
+        <p id="exportCaption"></p>
+        <form id="options">
+          <label
+            >Resolution<select id="resolution">
+              <option value="1280">720p</option>
+              <option value="1920" selected>1080p</option>
+              <option value="3840">4K</option>
+            </select></label
+          >
+          <label
+            >Frame rate<select id="fps">
+              <option value="24">24 fps</option>
+              <option value="30" selected>30 fps</option>
+              <option value="60">60 fps</option>
+            </select></label
+          >
+          <label
+            >Range<select id="interval">
+              <option value="full">Entire piece</option>
+              <option value="clip">10 seconds from here</option>
+              <option value="end">From here to the end</option>
+            </select></label
+          >
+          <p id="exportHint">Your browser creates the video on this device. Leave the tab open.</p>
+          <div class="buttons">
+            <button type="button" class="secondary" data-close>Cancel</button>
+            <button class="primary" type="submit">
+              <i data-lucide="clapperboard"></i>Render video
+            </button>
+          </div>
+        </form>
+        <div id="encoding" hidden>
+          <progress id="progress" value="0" max="1"></progress>
+          <p id="percent" role="status"></p>
+          <div class="buttons">
+            <button id="cancel" class="secondary">Cancel</button>
+            <a id="save" class="primary" download hidden>Save video</a>
+          </div>
+        </div>
+      </dialog>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
