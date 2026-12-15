@@ -97,7 +97,7 @@ function parseChordIntervals(rawSpec: string, originalSymbol: string): number[] 
     .replaceAll('♭', 'b')
     .replaceAll('Δ', 'maj')
     .replaceAll('°', 'dim')
-    .replaceAll('ø', 'm7b5')
+    .replace(/ø7?/g, 'm7b5')
     .replace(/[()]/g, '')
 
   // Base quality + primary extension.
@@ -112,21 +112,21 @@ function parseChordIntervals(rawSpec: string, originalSymbol: string): number[] 
   // Handle 6/9 first since "/" also denotes slash bass (which has already been stripped).
   if (take(/^(?:m|min|-)(?:6\/9|69)/)) {
     intervals = [0, 3, 7, 9, 14]
-  } else if (take(/^(?:maj|M)?(?:6\/9|69)/)) {
+  } else if (take(/^(?:[Mm]aj|M)?(?:6\/9|69)/)) {
     intervals = [0, 4, 7, 9, 14]
-  } else if (take(/^(?:m|min|-)(?:maj|M)13/)) {
+  } else if (take(/^(?:m|min|-)(?:[Mm]aj|M)13/)) {
     intervals = [0, 3, 11, 14, 21]
-  } else if (take(/^(?:m|min|-)(?:maj|M)9/)) {
+  } else if (take(/^(?:m|min|-)(?:[Mm]aj|M)9/)) {
     intervals = [0, 3, 7, 11, 14]
-  } else if (take(/^(?:m|min|-)(?:maj|M)7/)) {
+  } else if (take(/^(?:m|min|-)(?:[Mm]aj|M)7/)) {
     intervals = [0, 3, 7, 11]
-  } else if (take(/^(?:maj|M)13/)) {
+  } else if (take(/^(?:[Mm]aj|M)13/)) {
     intervals = [0, 4, 11, 14, 21]
-  } else if (take(/^(?:maj|M)11/)) {
+  } else if (take(/^(?:[Mm]aj|M)11/)) {
     intervals = [0, 4, 11, 14, 17]
-  } else if (take(/^(?:maj|M)9/)) {
+  } else if (take(/^(?:[Mm]aj|M)9/)) {
     intervals = [0, 4, 7, 11, 14]
-  } else if (take(/^(?:maj|M)7/)) {
+  } else if (take(/^(?:[Mm]aj|M)7/)) {
     intervals = [0, 4, 7, 11]
   } else if (take(/^(?:m|min|-)13/)) {
     intervals = [0, 3, 10, 14, 21]
@@ -142,7 +142,7 @@ function parseChordIntervals(rawSpec: string, originalSymbol: string): number[] 
     intervals = [0, 3, 6, 9]
   } else if (take(/^dim/)) {
     intervals = [0, 3, 6]
-  } else if (take(/^(?:aug|\+)maj7/)) {
+  } else if (take(/^(?:aug|\+)(?:[Mm]aj|M)7/)) {
     intervals = [0, 4, 8, 11]
   } else if (take(/^(?:aug|\+)7/)) {
     intervals = [0, 4, 8, 10]
@@ -164,7 +164,7 @@ function parseChordIntervals(rawSpec: string, originalSymbol: string): number[] 
     intervals = [0, 7]
   } else if (take(/^(?:m|min|-)/)) {
     intervals = [0, 3, 7]
-  } else if (take(/^(?:maj|M)/)) {
+  } else if (take(/^(?:[Mm]aj|M)/)) {
     intervals = [0, 4, 7]
   } else {
     intervals = [0, 4, 7]

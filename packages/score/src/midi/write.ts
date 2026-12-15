@@ -19,9 +19,12 @@ export interface Sketch {
   pedals?: { time: number; duration: number }[]
 }
 
+const MAX_VLQ = 0x0fffffff
+
 function quantity(value: number) {
-  const bytes = [value & 127]
-  while ((value >>= 7) > 0) bytes.unshift((value & 127) | 128)
+  let v = Math.min(MAX_VLQ, Math.max(0, Math.round(value))) >>> 0
+  const bytes = [v & 127]
+  while ((v >>>= 7) > 0) bytes.unshift((v & 127) | 128)
   return bytes
 }
 
@@ -53,20 +56,42 @@ export function writeMidi(sketch: Sketch): Uint8Array {
     for (const tone of sketch.tones) {
       if ((tone.staff ?? 0) !== staff) continue
       const pitch = Math.round(tone.pitch)
-      if (!(pitch >= 0 && pitch <= 127) || !(tone.duration > 0) || !(tone.time >= 0)) continue
-      const on = Math.round(tone.time * 1000)
-      const off = Math.max(on + 1, Math.round((tone.time + tone.duration) * 1000))
-      const velocity = Math.min(127, Math.max(1, Math.round(tone.velocity * 127) || 84))
+      if (
+        !(pitch >= 0 && pitch <= 127) ||
+        !(tone.duration > 0) ||
+        !(tone.time >= 0) ||
+        !Number.isFinite(tone.time) ||
+        !Number.isFinite(tone.duration)
+      ) {
+        continue
+      }
+      const on = Math.min(MAX_VLQ - 1, Math.round(tone.time * 1000))
+      const off = Math.min(
+        MAX_VLQ,
+        Math.max(on + 1, Math.round((tone.time + tone.duration) * 1000)),
+      )
+      const rawVel = Number.isFinite(tone.velocity) ? Math.round(tone.velocity * 127) : 84
+      const velocity = Math.min(127, Math.max(1, rawVel))
       events.push({ tick: on, order: 2, bytes: [144, pitch, velocity] })
       events.push({ tick: off, order: 0, bytes: [128, pitch, 0] })
     }
     if (index === 0) {
       for (const pedal of sketch.pedals ?? []) {
-        if (!(pedal.duration > 0) || !(pedal.time >= 0)) continue
-        const down = Math.round(pedal.time * 1000)
+        if (
+          !(pedal.duration > 0) ||
+          !(pedal.time >= 0) ||
+          !Number.isFinite(pedal.time) ||
+          !Number.isFinite(pedal.duration)
+        ) {
+          continue
+        }
+        const down = Math.min(MAX_VLQ - 1, Math.round(pedal.time * 1000))
         events.push({ tick: down, order: 1, bytes: [176, 64, 127] })
         events.push({
-          tick: Math.max(down + 1, Math.round((pedal.time + pedal.duration) * 1000)),
+          tick: Math.min(
+            MAX_VLQ,
+            Math.max(down + 1, Math.round((pedal.time + pedal.duration) * 1000)),
+          ),
           order: 1,
           bytes: [176, 64, 0],
         })

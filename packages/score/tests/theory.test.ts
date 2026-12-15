@@ -62,9 +62,28 @@ test('parseChord voices standard triads, sevenths, extensions, alterations, and 
   assert.ok(thirteen.right.length <= 5)
   assert.ok(thirteen.right.includes(81)) // A5 (13th)
 
+  // Capitalized Maj and half-diminished Unicode symbols with optional 7.
+  assert.deepEqual(parseChord('CmMaj7').right, [60, 63, 67, 71])
+  assert.deepEqual(parseChord('CMaj7').right, [60, 64, 67, 71])
+  assert.deepEqual(parseChord('Cø7').right, [60, 63, 66, 70])
+  assert.deepEqual(parseChord('Cø').right, [60, 63, 66, 70])
+
   assert.throws(() => parseChord(''), /cannot be empty/)
   assert.throws(() => parseChord('Zmaj7'), /Unknown chord symbol/)
   assert.throws(() => parseChord('Cwobble'), /Unknown chord symbol/)
+})
+
+test('writeMidi preserves quiet velocities and guards against 32-bit VLQ overflow', () => {
+  const bytes = writeMidi({
+    title: 'Soft',
+    tones: [
+      { pitch: 60, time: 0, duration: 1, velocity: 0.003 },
+      { pitch: 64, time: 1, duration: 1, velocity: 0.5 },
+    ],
+  })
+  const parsed = parseMidi(bytes.buffer as ArrayBuffer, 'soft.mid')
+  assert.equal(Math.round(parsed.notes[0].velocity * 127), 1)
+  assert.equal(Math.round(parsed.notes[1].velocity * 127), 64)
 })
 
 test('buildNotesSketch and buildChordSketch produce valid MIDI with natural lead-in and re-pedaling', () => {

@@ -211,3 +211,21 @@ test('A transposition and an octave setting move a voice', () => {
     [48, 50, 50],
   )
 })
+
+test('Malformed meters, unit lengths, tuplets, and prototype dynamic names stay finite', () => {
+  const cases = [
+    'M:4/0\nK:C\nZ C',
+    'L:1/0\nK:C\nC',
+    'K:C\n(0::1C',
+    'K:C\n!toString!C !constructor!D',
+  ]
+  for (const abc of cases) {
+    const { tones } = parseAbc(abc)
+    assert.ok(tones.length >= 1)
+    for (const tone of tones) {
+      assert.ok(Number.isFinite(tone.time), abc)
+      assert.ok(Number.isFinite(tone.duration) && tone.duration > 0, abc)
+      assert.ok(Number.isFinite(tone.velocity) && tone.velocity > 0 && tone.velocity <= 1, abc)
+    }
+  }
+})

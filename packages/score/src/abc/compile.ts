@@ -109,26 +109,32 @@ function meter(value: string) {
   if (text === 'C|') return 1
   const match = /^\(?([\d+\s]+)\)?\s*\/\s*(\d+)/.exec(text)
   if (!match) return 0
+  const denom = Number(match[2])
+  if (!(denom > 0)) return 0
   const beats = match[1].split('+').reduce((sum, part) => sum + Number(part), 0)
-  return beats / Number(match[2])
+  return beats > 0 ? beats / denom : 0
 }
 
 /** The seconds for one whole note. */
 function tempo(value: string, unit: number) {
+  const clampWhole = (seconds: number) =>
+    Number.isFinite(seconds) && seconds > 0 ? Math.min(30, Math.max(0.1, seconds)) : 0
   const text = value.replace(/"[^"]*"/g, ' ')
   const match = /((?:\d+\s*\/\s*\d+\s*)+)=\s*(\d+(?:\.\d+)?)/.exec(text)
   if (match) {
     let beat = 0
     for (const [, top, bottom] of match[1].matchAll(/(\d+)\s*\/\s*(\d+)/g)) {
-      beat += Number(top) / Number(bottom)
+      const d = Number(bottom)
+      if (d > 0) beat += Number(top) / d
     }
-    return beat && Number(match[2]) ? 60 / (beat * Number(match[2])) : 0
+    const bpm = Number(match[2])
+    return beat > 0 && bpm > 0 ? clampWhole(60 / (beat * bpm)) : 0
   }
   const old = /C\s*=\s*(\d+)/.exec(text)
-  if (old && Number(old[1])) return 60 / (unit * Number(old[1]))
+  if (old && Number(old[1]) > 0 && unit > 0) return clampWhole(60 / (unit * Number(old[1])))
   const plain = /(\d+(?:\.\d+)?)/.exec(text)
   // A plain number counts quarter notes. Most writers mean this.
-  return plain && Number(plain[1]) ? 240 / Number(plain[1]) : 0
+  return plain && Number(plain[1]) > 0 ? clampWhole(240 / Number(plain[1])) : 0
 }
 
 class Reader {
@@ -206,7 +212,7 @@ class Reader {
         i += end < 0 ? rest.length : end + 1
       } else if ((match = /^!([^!\s]{1,24})!/.exec(rest))) {
         const name = match[1]
-        if (name in LOUDNESS) add({ kind: 'dynamic', velocity: LOUDNESS[name] })
+        if (Object.hasOwn(LOUDNESS, name)) add({ kind: 'dynamic', velocity: LOUDNESS[name] })
         else if (name === 'staccato') short = true
         else if (name === 'accent' || name === '>' || name === 'marcato') loud = true
         i += match[0].length
@@ -249,7 +255,7 @@ class Reader {
         }
         if (notes.length) add({ kind: 'grace', notes })
         i += end < 0 ? rest.length : end + 1
-      } else if ((match = /^\((\d)(?::(\d*))?(?::(\d*))?/.exec(rest))) {
+      } else if ((match = /^\(([2-9])(?::(\d*))?(?::(\d*))?/.exec(rest))) {
         const notes = Number(match[1])
         add({
           kind: 'tuplet',
@@ -343,7 +349,11 @@ export function parseAbc(text: string): AbcScore {
   const full = meter(start.meter)
   const unitFor = (value: string, bar: number) => {
     const match = /(\d+)\s*\/\s*(\d+)/.exec(value)
-    if (match) return Number(match[1]) / Number(match[2])
+    if (match) {
+      const top = Number(match[1])
+      const bottom = Number(match[2])
+      if (top > 0 && bottom > 0) return top / bottom
+    }
     return bar && bar < 0.75 ? 1 / 16 : 1 / 8
   }
   const firstUnit = unitFor(start.unit, full)
