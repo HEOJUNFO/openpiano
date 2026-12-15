@@ -1,4 +1,3 @@
-import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
@@ -10,8 +9,16 @@ import {
   RemoteBridgeClient,
 } from '../../mcp/src/index'
 import { parseChord, pieces, searchPieces } from '../../score/src/index'
+import {
+  buildAppUrl,
+  DEFAULT_WINDOW_SIZE,
+  openBrowserUrl,
+  openStandaloneApp,
+  parseWindowSize,
+  type WindowSize,
+} from './browser'
 
-const VERSION = '1.0.0'
+const VERSION = '1.1.0'
 
 interface McpOptions {
   transport: 'stdio' | 'http'
@@ -20,6 +27,19 @@ interface McpOptions {
   allowOrigins: string[]
   localOnly: boolean
   serveStatic: boolean
+  app: boolean
+  browser?: string
+  size?: WindowSize
+  url?: string
+}
+
+interface OpenOptions {
+  app: boolean
+  port: number
+  mcp: boolean
+  browser?: string
+  size: WindowSize
+  url?: string
 }
 
 function defaultPort(): number {
@@ -44,13 +64,23 @@ function printHelp() {
       '',
       'Usage:',
       '  openpiano [mcp] [options]        Start the MCP server (default: stdio)',
+      '  openpiano app [options]          Open OpenPiano in Chrome standalone app mode',
+      '  openpiano open [options]         Open OpenPiano in your browser (add --app for standalone)',
       '  openpiano pieces [query] [opts]  Search the 332 built-in classical piano works',
       '  openpiano play <input> [opts]    Play a chord, progression, or piece on a connected tab',
-      '  openpiano open [--port <n>]      Open https://openpiano.net/?mcp=1 in your browser',
+      '',
+      'App / Open Options:',
+      '  --app                     Launch Chrome/Chromium as a standalone chromeless app window',
+      '  --size <WxH>              Window size in standalone mode (default: 1280x720)',
+      '  --browser <path>          Path to Chrome/Chromium binary (or set OPENPIANO_BROWSER)',
+      `  --port <n>                Bridge port to pair with (default: ${DEFAULT_MCP_BRIDGE_PORT})`,
+      '  --url <url>               Custom OpenPiano URL (default: https://openpiano.net)',
+      '  --no-mcp                  Open without appending ?mcp=... pairing parameter',
       '',
       'MCP Options:',
       '  --transport <stdio|http>  MCP transport mode (default: stdio)',
       '  --http                    Shorthand for --transport http (Streamable HTTP)',
+      '  --app                     Also open OpenPiano in standalone Chrome app mode once ready',
       `  --port <n>                Local bridge/HTTP port (default: ${DEFAULT_MCP_BRIDGE_PORT})`,
       '  --host <ip>               Bind host (default: 127.0.0.1)',
       '  --allow-origin <origin>   Extra allowed browser Origin for WebSocket bridge',
@@ -73,21 +103,6 @@ function printHelp() {
       '',
     ].join('\n'),
   )
-}
-
-function openBrowserUrl(url: string): Promise<void> {
-  const cmd =
-    process.platform === 'darwin'
-      ? ['open', [url]]
-      : process.platform === 'win32'
-        ? ['cmd', ['/c', 'start', '', url]]
-        : ['xdg-open', [url]]
-  return new Promise((resolveOpen, rejectOpen) => {
-    execFile(cmd[0] as string, cmd[1] as string[], (err) => {
-      if (err) rejectOpen(err)
-      else resolveOpen()
-    })
-  })
 }
 
 function formatDuration(seconds: number): string {
@@ -219,19 +234,60 @@ async function runPlay(args: string[]) {
   if (!result.ok) process.exitCode = 1
 }
 
-async function runOpen(args: string[]) {
-  let port = defaultPort()
-  for (let i = 0; i < args.length; i++) {
-    if (args[i] === '-h' || args[i] === '--help') {
-      printHelp()
-      return
-    }
-    if (args[i] === '--port' && args[i + 1]) port = parsePort(args[++i])
+function parseOpenOptions(args: string[], defaultApp: boolean): OpenOptions | null {
+  const opts: OpenOptions = {
+    app: defaultApp,
+    port: defaultPort(),
+    mcp: true,
+    size: DEFAULT_WINDOW_SIZE,
   }
-  const param = port === DEFAULT_MCP_BRIDGE_PORT ? '1' : String(port)
-  const url = `https://openpiano.net/?mcp=${param}`
-  process.stdout.write(`Opening ${url}\n`)
-  await openBrowserUrl(url)
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]
+    if (arg === '-h' || arg === '--help') {
+      printHelp()
+      return null
+    }
+    if (arg === '--app') opts.app = true
+    else if (arg === '--no-app') opts.app = false
+    else if (arg === '--no-mcp') opts.mcp = false
+    else if (arg === '--port' && args[i + 1]) opts.port = parsePort(args[++i])
+    else if ((arg === '--size' || arg === '--window-size') && args[i + 1]) {
+      opts.size = parseWindowSize(args[++i])
+    } else if (arg === '--browser' && args[i + 1]) opts.browser = args[++i]
+    else if (arg === '--url' && args[i + 1]) opts.url = args[++i]
+    else throw Error(`Unknown option: ${arg}`)
+  }
+  return opts
+}
+
+async function runOpen(args: string[], defaultApp = false) {
+  const opts = parseOpenOptions(args, defaultApp)
+  if (!opts) return
+  const url = buildAppUrl({
+    baseUrl: opts.url,
+    port: opts.port,
+    defaultPort: DEFAULT_MCP_BRIDGE_PORT,
+    mcp: opts.mcp,
+  })
+  if (!opts.app) {
+    process.stdout.write(`Opening ${url}\n`)
+    await openBrowserUrl(url)
+    return
+  }
+  const outcome = await openStandaloneApp(url, {
+    browser: opts.browser,
+    size: opts.size,
+  })
+  if (outcome.launched === 'app') {
+    process.stdout.write(
+      `Opening OpenPiano app window (${opts.size.width}x${opts.size.height}): ${url}\n`,
+    )
+  } else {
+    process.stderr.write(
+      'Chrome/Chromium not found for standalone app mode (set --browser <path> or OPENPIANO_BROWSER). Opening in your default browser instead.\n',
+    )
+    process.stdout.write(`Opening ${url}\n`)
+  }
 }
 
 function parseMcpOptions(args: string[]): McpOptions {
@@ -246,11 +302,13 @@ function parseMcpOptions(args: string[]): McpOptions {
       : [],
     localOnly: false,
     serveStatic: true,
+    app: false,
   }
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]
     if (arg === '--http') opts.transport = 'http'
     else if (arg === '--stdio') opts.transport = 'stdio'
+    else if (arg === '--app') opts.app = true
     else if (arg === '--transport' && args[i + 1]) {
       const t = args[++i]
       if (t !== 'stdio' && t !== 'http') throw Error(`Unknown transport "${t}". Use stdio or http.`)
@@ -265,6 +323,12 @@ function parseMcpOptions(args: string[]): McpOptions {
       opts.localOnly = true
     } else if (arg === '--no-static') {
       opts.serveStatic = false
+    } else if ((arg === '--size' || arg === '--window-size') && args[i + 1]) {
+      opts.size = parseWindowSize(args[++i])
+    } else if (arg === '--browser' && args[i + 1]) {
+      opts.browser = args[++i]
+    } else if (arg === '--url' && args[i + 1]) {
+      opts.url = args[++i]
     } else {
       throw Error(`Unknown option: ${arg}`)
     }
@@ -278,6 +342,26 @@ function isOpenPianoDist(dir: string): boolean {
     existsSync(resolve(dir, 'stage')) &&
     existsSync(resolve(dir, 'openapi.json'))
   )
+}
+
+async function launchPairedApp(opts: McpOptions, boundPort: number, localAppUrl?: string) {
+  const url = buildAppUrl({
+    baseUrl: opts.url ?? localAppUrl,
+    port: boundPort,
+    defaultPort: DEFAULT_MCP_BRIDGE_PORT,
+    mcp: true,
+  })
+  const outcome = await openStandaloneApp(url, {
+    browser: opts.browser,
+    size: opts.size ?? DEFAULT_WINDOW_SIZE,
+  })
+  if (outcome.launched === 'app') {
+    process.stderr.write(`OpenPiano Standalone App:      ${url}\n`)
+  } else {
+    process.stderr.write(
+      `Chrome/Chromium not found for standalone app mode; opened ${url} in your default browser.\n`,
+    )
+  }
 }
 
 async function runMcp(args: string[]) {
@@ -294,10 +378,15 @@ async function runMcp(args: string[]) {
       localOnly: opts.localOnly,
     })
     await hub.start()
+    const boundPort = Number(new URL(hub.bridgeUrl).port) || DEFAULT_MCP_BRIDGE_PORT
     process.stderr.write(`OpenPiano MCP Streamable HTTP: ${hub.mcpUrl}\n`)
     process.stderr.write(`OpenPiano Browser WS Bridge:   ${hub.bridgeUrl}\n`)
     if (hub.appUrl) process.stderr.write(`OpenPiano Web App:             ${hub.appUrl}\n`)
     else process.stderr.write(`Open in browser:               https://openpiano.net/?mcp=1\n`)
+
+    if (opts.app) {
+      await launchPairedApp(opts, boundPort, hub.appUrl ?? undefined)
+    }
 
     const shutdown = async () => {
       await hub.close()
@@ -325,6 +414,11 @@ async function runMcp(args: string[]) {
       (status.appUrl ? `, web @ ${status.appUrl}` : ', pair with https://openpiano.net/?mcp=1') +
       ')\n',
   )
+
+  if (opts.app) {
+    const boundPort = Number(new URL(status.bridgeUrl).port) || DEFAULT_MCP_BRIDGE_PORT
+    await launchPairedApp(opts, boundPort, status.appUrl ?? undefined)
+  }
 
   const shutdown = async () => {
     await server.close().catch(() => {})
@@ -354,8 +448,12 @@ async function main() {
     await runPlay(argv.slice(1))
     return
   }
+  if (first === 'app') {
+    await runOpen(argv.slice(1), true)
+    return
+  }
   if (first === 'open') {
-    await runOpen(argv.slice(1))
+    await runOpen(argv.slice(1), false)
     return
   }
   if (first === 'mcp') {

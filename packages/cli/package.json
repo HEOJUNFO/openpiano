@@ -1,6 +1,6 @@
 {
   "name": "openpiano",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Official CLI and Model Context Protocol (MCP) server for OpenPiano, the 3D concert piano MIDI player.",
   "license": "MIT",
   "type": "module",
@@ -36,6 +36,7 @@
   ],
   "scripts": {
     "build": "node build.mjs",
+    "test": "node --import tsx --test 'tests/**/*.test.ts'",
     "prepublishOnly": "node build.mjs"
   },
   "dependencies": {

@@ -19,9 +19,9 @@ Connect Claude Desktop, Claude Code, Cursor, Antigravity, or any MCP client so a
 }
 ```
 
-### 2. Open the piano in your browser
+### 2. Open the piano in your browser (or as a standalone desktop app)
 
-Open [https://openpiano.net/?mcp=1](https://openpiano.net/?mcp=1) (or run `npx openpiano open`). The page pairs automatically with your local loopback bridge on `ws://127.0.0.1:4177/ws`.
+Run `npx -y openpiano app` to launch OpenPiano in Chrome standalone app mode (a clean chromeless window with no address bar or tabs), or open [https://openpiano.net/?mcp=1](https://openpiano.net/?mcp=1) in any browser (`npx -y openpiano open`). The window pairs automatically with your local loopback bridge on `ws://127.0.0.1:4177/ws`.
 
 ## CLI Commands
 
@@ -39,7 +39,14 @@ npx -y openpiano pieces chopin nocturne
 npx -y openpiano play "Dm9 | G13 | Cmaj9" --style arpeggio
 npx -y openpiano play "clair de lune"
 
-# Open https://openpiano.net/?mcp=1 in your default browser
+# Open OpenPiano in Chrome standalone app mode (chromeless window, default 1280x720)
+npx -y openpiano app
+npx -y openpiano app --size 1440x860
+
+# Start the MCP server and automatically launch the standalone Chrome app window
+npx -y openpiano mcp --http --app
+
+# Open https://openpiano.net/?mcp=1 in your default browser (or add --app for standalone)
 npx -y openpiano open
 ```
 
