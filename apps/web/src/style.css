@@ -330,10 +330,10 @@ header > * {
     0 1px 12px #0009;
   transition: opacity 0.5s ease-out;
 }
-/* The mark is a minimal trio of piano keys. */
+/* The mark is the OpenPiano monogram. */
 .mark {
   flex: none;
-  width: 24px;
+  width: 28px;
   height: 24px;
   fill: none;
   color: var(--amber);
@@ -1205,8 +1205,8 @@ dialog {
   padding-right: 34px;
 }
 .about-brand .mark {
-  width: 22px;
-  height: 22px;
+  width: 28px;
+  height: 24px;
 }
 .about-brand h2 {
   padding-right: 0;
@@ -1594,7 +1594,7 @@ progress::-moz-progress-bar {
     gap: 8px;
   }
   .mark {
-    width: 20px;
+    width: 24px;
     height: 20px;
   }
   /* A narrow window shows only the icons of the header buttons. A finger needs a larger target. */
@@ -1846,7 +1846,7 @@ progress::-moz-progress-bar {
     gap: 6px;
   }
   .mark {
-    width: 18px;
+    width: 21px;
     height: 18px;
   }
   .files {
@@ -1943,7 +1943,7 @@ progress::-moz-progress-bar {
     font-size: 20px;
   }
   .mark {
-    width: 20px;
+    width: 24px;
     height: 20px;
   }
   .pill {
