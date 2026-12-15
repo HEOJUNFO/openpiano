@@ -55,11 +55,51 @@ export const pieceUrl = (piece: Piece) => music + piece.path
 /** Short numeric ID of a built-in classical piece (e.g. `"041"` from `"classics/041.mid"`). */
 export const pieceId = (piece: Pick<Piece, 'path'>) => piece.path.replace(/^classics\/|\.mid$/g, '')
 
-/** Look up a piece by either full path (`"classics/041.mid"`) or short ID (`"041"`). */
+/** Look up a piece by either full path (`"classics/041.mid"`), short ID (`"041"`), or slug (`"041-fur-elise"`). */
 export function findPiece(catalogue: readonly Piece[], idOrPath: string): Piece | undefined {
   const key = idOrPath.trim()
   if (!key) return undefined
-  return catalogue.find((p) => p.path === key || p.path === `classics/${key}.mid`)
+  const direct = catalogue.find((p) => p.path === key || p.path === `classics/${key}.mid`)
+  if (direct) return direct
+  const slugId = /^(\d{3})(?:-|$)/.exec(key)?.[1]
+  if (slugId) return catalogue.find((p) => p.path === `classics/${slugId}.mid`)
+  return undefined
+}
+
+/** Stable URL-safe slug for a built-in piece (e.g. `"041-fur-elise"`). */
+export function pieceSlug(piece: Pick<Piece, 'path' | 'title'>): string {
+  const id = pieceId(piece)
+  const words = normalizeSearchText(piece.title).split(' ').filter(Boolean)
+  let slug = ''
+  for (const word of words) {
+    const next = slug ? `${slug}-${word}` : word
+    if (next.length > 52 && slug) break
+    slug = next
+  }
+  return slug ? `${id}-${slug}` : id
+}
+
+/** Canonical deep-link pathname for a built-in piece (e.g. `"/piece/041-fur-elise"`). */
+export const piecePath = (piece: Pick<Piece, 'path' | 'title'>): string =>
+  `/piece/${pieceSlug(piece)}`
+
+/** Resolve a deep-linked piece from a URL pathname (`/piece/041-fur-elise`) or query (`?piece=041`). */
+export function findPieceFromLocation(
+  catalogue: readonly Piece[],
+  loc: { pathname: string; search: string },
+): Piece | undefined {
+  const pathMatch = /^\/piece\/([^/?#]+)\/?$/.exec(loc.pathname)
+  if (pathMatch) {
+    try {
+      const found = findPiece(catalogue, decodeURIComponent(pathMatch[1]))
+      if (found) return found
+    } catch {
+      // Ignore malformed percent-encoding.
+    }
+  }
+  const params = new URLSearchParams(loc.search)
+  const queryId = params.get('piece') ?? params.get('p')
+  return queryId ? findPiece(catalogue, queryId) : undefined
 }
 
 /** Remove accents and punctuation so that "albeniz op 165" finds "Albéniz, Op. 165". */

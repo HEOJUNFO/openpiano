@@ -1,7 +1,15 @@
 import { strict as assert } from 'node:assert'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { firstPiece, pieces, popular } from '../src/catalogue/index'
+import {
+  findPiece,
+  findPieceFromLocation,
+  firstPiece,
+  piecePath,
+  pieces,
+  pieceSlug,
+  popular,
+} from '../src/catalogue/index'
 import { parseMidi } from '../src/midi/parse'
 
 test('Each built-in piece has a MIDI file with notes and the listed length', () => {
@@ -106,4 +114,32 @@ test('The first piece is a popular piece for each random number', () => {
     seen.add(piece.path)
   }
   assert.ok(seen.size > 1, 'The choice is always the same piece.')
+})
+
+test('Each built-in piece has a unique deep-link slug that round-trips via path and query', () => {
+  const slugs = new Set<string>()
+  for (const piece of pieces) {
+    const slug = pieceSlug(piece)
+    assert.match(slug, /^\d{3}-[a-z0-9-]+$/, slug)
+    slugs.add(slug)
+    const path = piecePath(piece)
+    assert.equal(findPieceFromLocation(pieces, { pathname: path, search: '' })?.path, piece.path)
+  }
+  assert.equal(slugs.size, pieces.length)
+
+  const elise = findPiece(pieces, '041')!
+  assert.equal(piecePath(elise), '/piece/041-fur-elise')
+  assert.equal(
+    findPieceFromLocation(pieces, { pathname: '/piece/041', search: '' })?.path,
+    'classics/041.mid',
+  )
+  assert.equal(
+    findPieceFromLocation(pieces, { pathname: '/', search: '?piece=141' })?.path,
+    'classics/141.mid',
+  )
+  assert.equal(
+    findPieceFromLocation(pieces, { pathname: '/', search: '?p=141-clair-de-lune' })?.path,
+    'classics/141.mid',
+  )
+  assert.equal(findPieceFromLocation(pieces, { pathname: '/piece/999', search: '' }), undefined)
 })

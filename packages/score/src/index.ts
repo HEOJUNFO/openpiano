@@ -23,10 +23,13 @@ export type {
 } from './theory'
 export {
   findPiece,
+  findPieceFromLocation,
   firstPiece,
   normalizeSearchText,
   pieceId,
+  piecePath,
   pieces,
+  pieceSlug,
   pieceUrl,
   popular,
   searchPieces,
