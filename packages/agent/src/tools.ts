@@ -142,8 +142,16 @@ function readMusicNotes(input: Record<string, unknown>): Tone[] | string {
     const time = Number(note.time)
     const duration = Number(note.duration)
     let velocity = note.velocity == null ? 0.7 : Number(note.velocity)
-    if (!(time >= 0) || !Number.isFinite(time)) return `${at}.time must be 0 or more.`
-    if (!(duration > 0) || !Number.isFinite(duration)) return `${at}.duration must be more than 0.`
+    if (!(time >= 0) || !Number.isFinite(time) || time * scale > MAX_TIMELINE_SECONDS) {
+      return `${at}.time must be 0 or more and within range.`
+    }
+    if (
+      !(duration > 0) ||
+      !Number.isFinite(duration) ||
+      (time + duration) * scale > MAX_TIMELINE_SECONDS
+    ) {
+      return `${at}.duration must be more than 0 and within range.`
+    }
     // Many writers send the MIDI range from 1 to 127.
     if (velocity > 1 && velocity <= 127) velocity /= 127
     if (!(velocity > 0 && velocity <= 1)) return `${at}.velocity must be from 0 to 1.`
@@ -157,11 +165,18 @@ function readMusicNotes(input: Record<string, unknown>): Tone[] | string {
   return tones
 }
 
+const MAX_PEDALS = 20000
+const MAX_MIDI_BASE64_CHARS = 20_000_000
+const MAX_TIMELINE_SECONDS = 268_000
+
 function readMusicPedals(
   input: Record<string, unknown>,
 ): { time: number; duration: number }[] | string {
   if (input.pedals == null) return []
   if (!Array.isArray(input.pedals)) return '`pedals` must be a list of { time, duration } objects.'
+  if (input.pedals.length > MAX_PEDALS) {
+    return `\`pedals\` can have a maximum of ${MAX_PEDALS.toLocaleString()} entries.`
+  }
   const beats = input.unit === 'beats'
   const tempo = input.tempo == null ? 120 : Number(input.tempo)
   const scale = beats ? 60 / tempo : 1
@@ -171,9 +186,15 @@ function readMusicPedals(
     const p = item as Record<string, unknown>
     const time = Number(p.time)
     const duration = Number(p.duration)
-    if (!(time >= 0) || !Number.isFinite(time)) return `pedals[${index}].time must be 0 or more.`
-    if (!(duration > 0) || !Number.isFinite(duration)) {
-      return `pedals[${index}].duration must be more than 0.`
+    if (!(time >= 0) || !Number.isFinite(time) || time * scale > MAX_TIMELINE_SECONDS) {
+      return `pedals[${index}].time must be a finite number within range.`
+    }
+    if (
+      !(duration > 0) ||
+      !Number.isFinite(duration) ||
+      (time + duration) * scale > MAX_TIMELINE_SECONDS
+    ) {
+      return `pedals[${index}].duration must be more than 0 and within range.`
     }
     out.push({ time: time * scale, duration: duration * scale })
   }
@@ -181,6 +202,9 @@ function readMusicPedals(
 }
 
 function readMidi(text: string): Uint8Array | string {
+  if (text.length > MAX_MIDI_BASE64_CHARS) {
+    return '`midi_base64` exceeds the maximum allowed size.'
+  }
   let bytes: Uint8Array
   try {
     const binary = atob(text.replace(/^data:[^,]*,/, '').replace(/\s+/g, ''))
@@ -207,8 +231,10 @@ const DEFINITIONS: readonly ToolDefinition[] = [
       properties: {
         notes: {
           type: 'array',
-          description: 'Note names ("C4", "E4", "G4", "Bb3") or MIDI numbers ("60", "64", "67").',
-          items: { type: 'string' },
+          description: 'Note names ("C4", "E4", "G4", "Bb3") or MIDI numbers (21-108).',
+          items: {
+            oneOf: [{ type: 'string' }, { type: 'integer', minimum: 21, maximum: 108 }],
+          },
         },
         style: {
           type: 'string',
@@ -327,7 +353,10 @@ const DEFINITIONS: readonly ToolDefinition[] = [
           items: {
             type: 'object',
             properties: {
-              pitch: { type: 'integer', description: 'MIDI pitch, 21 to 108. Middle C is 60.' },
+              pitch: {
+                oneOf: [{ type: 'integer', minimum: 21, maximum: 108 }, { type: 'string' }],
+                description: 'MIDI pitch (21 to 108) or note name (e.g. "C4"). Middle C is 60.',
+              },
               time: { type: 'number', description: 'Start time in the selected `unit`.' },
               duration: { type: 'number', description: 'Hold time in the selected `unit`.' },
               velocity: { type: 'number', description: 'Loudness from 0 to 1. Default 0.7.' },
@@ -701,7 +730,10 @@ export function agentTools(port: PlayerPort): AgentTool[] {
     {
       ...byName('play_piece'),
       async run(input) {
-        const piece = port.pieces.find((p) => p.path === input.id)
+        const rawId = String(input.id ?? '').trim()
+        const piece = port.pieces.find(
+          (p) => p.path === rawId || p.path === `classics/${rawId}.mid`,
+        )
         if (!piece) return fail('No piece has this `id`. Call `find_pieces` to get a valid `id`.')
         const loaded = await port.load(piece)
         if (loaded.error) return fail(loaded.error)
@@ -715,7 +747,9 @@ export function agentTools(port: PlayerPort): AgentTool[] {
         if (input.action === 'pause') port.pause()
         else if (input.action === 'seek') {
           const seconds = Number(input.seconds)
-          if (!(seconds >= 0)) return fail('Give `seconds` as 0 or more for the action "seek".')
+          if (!(seconds >= 0) || !Number.isFinite(seconds)) {
+            return fail('Give `seconds` as a finite number 0 or more for the action "seek".')
+          }
           port.seek(seconds)
         } else if (input.action === 'play' || input.action === 'restart') {
           if (input.action === 'restart') port.seek(0)
@@ -731,7 +765,8 @@ export function agentTools(port: PlayerPort): AgentTool[] {
         const config: PlayerConfig = {}
         let changed = false
         if (input.camera != null) {
-          const normalized = CAMERA_ALIASES[String(input.camera).trim().toLowerCase()]
+          const key = String(input.camera).trim().toLowerCase()
+          const normalized = Object.hasOwn(CAMERA_ALIASES, key) ? CAMERA_ALIASES[key] : undefined
           if (!normalized) {
             return fail(`\`camera\` must be one of: ${CAMERA_VIEWS.join(', ')}.`)
           }

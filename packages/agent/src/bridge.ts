@@ -38,6 +38,17 @@ function isLoopbackHost(hostname: string): boolean {
   return hostname === '127.0.0.1' || hostname === 'localhost' || hostname === '[::1]'
 }
 
+function parseLoopbackWsUrl(raw: string): string | undefined {
+  try {
+    const parsed = new URL(raw)
+    if (parsed.protocol !== 'ws:' && parsed.protocol !== 'wss:') return undefined
+    if (!isLoopbackHost(parsed.hostname)) return undefined
+    return parsed.toString()
+  } catch {
+    return undefined
+  }
+}
+
 /** Resolve the MCP bridge WebSocket URL from query parameters or loopback location. */
 export function resolveBridgeUrl(loc?: {
   hostname: string
@@ -52,8 +63,13 @@ export function resolveBridgeUrl(loc?: {
   if (raw != null) {
     const lower = raw.toLowerCase()
     if (lower === '0' || lower === 'off' || lower === 'false' || lower === 'no') return undefined
-    if (lower.startsWith('ws://') || lower.startsWith('wss://')) return raw
-    if (/^\d{2,5}$/.test(raw)) return `ws://127.0.0.1:${raw}/ws`
+    // Query-string bridge targets are strictly restricted to loopback to prevent remote hijack.
+    if (lower.startsWith('ws://') || lower.startsWith('wss://')) return parseLoopbackWsUrl(raw)
+    if (/^\d{1,5}$/.test(raw)) {
+      const port = Number(raw)
+      if (port >= 1 && port <= 65535) return `ws://127.0.0.1:${port}/ws`
+      return undefined
+    }
     if (lower === '' || lower === '1' || lower === 'true' || lower === 'on') {
       return `ws://127.0.0.1:${DEFAULT_MCP_BRIDGE_PORT}/ws`
     }
@@ -215,19 +231,41 @@ export function connectMcpBridge(tools: AgentTool[], options: BridgeOptions = {}
 
   const onFocusChange = () => {
     if (closed) return
-    if (state === 'connected') sendStatus()
-    else if (state === 'disconnected' && targetUrl) {
+    if (state === 'connected') {
+      sendStatus()
+      return
+    }
+    if (
+      state === 'disconnected' &&
+      targetUrl &&
+      (typeof document === 'undefined' || document.visibilityState !== 'hidden')
+    ) {
       retryDelay = 1500
       openSocket()
     }
   }
 
-  if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  let listenersAttached = false
+  const attachListeners = () => {
+    if (listenersAttached || typeof window === 'undefined' || typeof document === 'undefined') {
+      return
+    }
+    listenersAttached = true
     window.addEventListener('focus', onFocusChange)
     window.addEventListener('blur', onFocusChange)
     document.addEventListener('visibilitychange', onFocusChange)
   }
+  const detachListeners = () => {
+    if (!listenersAttached || typeof window === 'undefined' || typeof document === 'undefined') {
+      return
+    }
+    listenersAttached = false
+    window.removeEventListener('focus', onFocusChange)
+    window.removeEventListener('blur', onFocusChange)
+    document.removeEventListener('visibilitychange', onFocusChange)
+  }
 
+  attachListeners()
   if (targetUrl && WS) openSocket()
 
   return {
@@ -238,16 +276,13 @@ export function connectMcpBridge(tools: AgentTool[], options: BridgeOptions = {}
       if (nextUrl) targetUrl = nextUrl
       else if (!targetUrl) targetUrl = `ws://127.0.0.1:${DEFAULT_MCP_BRIDGE_PORT}/ws`
       retryDelay = 1500
+      attachListeners()
       openSocket()
     },
     disconnect() {
       closed = true
       clearTimer()
-      if (typeof window !== 'undefined' && typeof document !== 'undefined') {
-        window.removeEventListener('focus', onFocusChange)
-        window.removeEventListener('blur', onFocusChange)
-        document.removeEventListener('visibilitychange', onFocusChange)
-      }
+      detachListeners()
       if (socket) {
         const active = socket
         socket = undefined

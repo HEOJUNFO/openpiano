@@ -444,6 +444,49 @@ test('resolveBridgeUrl respects query overrides and loopback safety', () => {
     }),
     'ws://127.0.0.1:4555/ws',
   )
+  // Reject non-loopback WebSocket targets and out-of-range ports in query strings.
+  assert.equal(
+    resolveBridgeUrl({
+      hostname: 'openpiano.net',
+      host: 'openpiano.net',
+      protocol: 'https:',
+      port: '',
+      search: '?mcp=wss://evil.example/ws',
+    }),
+    undefined,
+  )
+  assert.equal(
+    resolveBridgeUrl({
+      hostname: 'openpiano.net',
+      host: 'openpiano.net',
+      protocol: 'https:',
+      port: '',
+      search: '?mcp=99999',
+    }),
+    undefined,
+  )
+  assert.equal(
+    resolveBridgeUrl({
+      hostname: 'openpiano.net',
+      host: 'openpiano.net',
+      protocol: 'https:',
+      port: '',
+      search: '?mcp=ws://127.0.0.1:4555/ws',
+    }),
+    'ws://127.0.0.1:4555/ws',
+  )
+})
+
+test('Tools reject prototype property keys, non-finite seek values, and accept short numeric piece IDs', async () => {
+  const { call } = desk()
+  const protoCam = await call('configure_player', { camera: 'constructor' })
+  assert.equal(protoCam.ok, false)
+  const protoCam2 = await call('configure_player', { camera: '__proto__' })
+  assert.equal(protoCam2.ok, false)
+
+  await call('play_piece', { id: '088' })
+  const infSeek = await call('control_playback', { action: 'seek', seconds: Infinity })
+  assert.equal(infSeek.ok, false)
 })
 
 test('The page gives each tool to WebMCP (document or navigator) and removes it on request', async () => {
