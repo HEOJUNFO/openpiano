@@ -100,3 +100,60 @@ test('Live pose blending preserves exact phalanx bone lengths and interpolates s
     }
   }
 })
+
+test('Wrists glide monotonically across chord rests and arpeggios without neutral detours or mid-move pauses', () => {
+  // 1. Ballade No. 1 (048.mid): 2.6 s right-hand rests stay poised over the keyboard and
+  // glide directly between calibrated chord poses without diving to the lap or reversing.
+  const balladeBytes = readFileSync(
+    new URL('../../../public/music/classics/048.mid', import.meta.url),
+  )
+  const ballade = parseMidi(Uint8Array.from(balladeBytes).buffer, 'Ballade.mid')
+  const balladePlan = planPerformance(ballade.notes, ballade.pedals)
+  const { events: balladeEvents } = prepare(balladePlan.notes)
+  const balladePlayer = new Performer(balladeEvents)
+  let prevX = Infinity
+  for (let t = 0.45; t <= 3.15; t += 0.05) {
+    balladePlayer.at(t)
+    const o = balladePlayer.right.origin
+    assert.ok(o.z < 120, `RH detoured toward lap at t=${t.toFixed(2)}s (z=${o.z.toFixed(1)}mm)`)
+    assert.ok(
+      o.x <= prevX + 0.5,
+      `RH reversed direction during 0.45..3.15s glide at t=${t.toFixed(2)}s`,
+    )
+    prevX = o.x
+  }
+
+  // 2. After Rain LH: flowing broken chords carry momentum through notes with zero mid-move pauses.
+  const { player } = performance()
+  const dt = 0.02
+  const xs: number[] = []
+  for (let t = 0; t <= 30; t += dt) {
+    player.at(t)
+    xs.push(-player.left.origin.x)
+  }
+  const vxs = xs.slice(1).map((x, i) => (x - xs[i]) / dt)
+  let pausesMidMove = 0
+  for (let i = 5; i < vxs.length - 5; i++) {
+    const before = Math.max(...vxs.slice(i - 5, i).map(Math.abs))
+    const after = Math.max(...vxs.slice(i + 1, i + 6).map(Math.abs))
+    if (vxs[i - 3] * vxs[i + 3] > 0 && before > 55 && Math.abs(vxs[i]) < 18 && after > 55) {
+      pausesMidMove++
+    }
+  }
+  assert.equal(pausesMidMove, 0, `After Rain LH had ${pausesMidMove} mid-move pauses`)
+
+  // 3. Paganini No. 2 RH entrance (1.2..2.35 s): one continuous curved sweep from lap to keys
+  // without stalling early or making a secondary Z-lurch before contact.
+  const pagBytes = readFileSync(new URL('../../../public/music/classics/194.mid', import.meta.url))
+  const pag = parseMidi(Uint8Array.from(pagBytes).buffer, 'Paganini.mid')
+  const pagPlan = planPerformance(pag.notes, pag.pedals)
+  const { events: pagEvents } = prepare(pagPlan.notes)
+  const pagPlayer = new Performer(pagEvents)
+  let prevZ = Infinity
+  for (let t = 1.3; t <= 2.3; t += 0.05) {
+    pagPlayer.at(t)
+    const z = pagPlayer.right.origin.z
+    assert.ok(z <= prevZ + 0.5, `RH entrance reversed in Z at t=${t.toFixed(2)}s`)
+    prevZ = z
+  }
+})

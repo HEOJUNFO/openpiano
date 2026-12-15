@@ -1,7 +1,7 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three'
 import skeleton from './data/rig.json'
 import pads from './data/pads.json'
-import { after, depression, ease, home, KEY_TRAVEL, limit, mix, Part, surface } from './action'
+import { after, depression, ease, home, KEY_TRAVEL, limit, mix, Part, smoother, surface } from './action'
 import type { Strike } from './action'
 
 const digits = skeleton.map((points, i) => {
@@ -178,7 +178,8 @@ function support(i: number, bone: Matrix4, note: Strike, t: number) {
 type Guide = Pick<Wrist, 'position' | 'pitch' | 'yaw' | 'roll' | 'leap' | 'idle'>
 
 // Account for both the time until contact and the time since release.
-// This lets the wrist leave a held key as soon as the finger has room.
+// Handles both far-reach pulling and near-cramp backing off smoothly inside the filtered
+// wrist guide so live reach() only makes tiny micro-corrections at key contact.
 function steer(part: Part, t: number): Guide {
   const wrist = part.phrase(t)
   const origin = wrist.position
@@ -186,7 +187,7 @@ function steer(part: Part, t: number): Guide {
   const anchors = []
   for (const n of wrist.recent) {
     const dt = Math.max(n.down - t, t - n.leave, 0)
-    if (dt > 0.19) continue
+    if (dt > 0.26) continue
     const i = n.finger - 1
     const root = digits[i].joints[0].clone().applyQuaternion(q)
     const point = new Vector3(
@@ -194,19 +195,28 @@ function steer(part: Part, t: number): Guide {
       surface(n.dark, n.touchZ, depression(n, t)) + digits[i].radius,
       n.touchZ,
     ).sub(root)
-    const reach = digits[i].reach * (i === 0 ? 0.95 : 0.939) + dt * (143 + 4250 * dt)
-    anchors.push({ point, reach, dt })
+    const far = digits[i].reach * (i === 0 ? 0.95 : 0.939) + dt * (143 + 4250 * dt)
+    const near = digits[i].reach * (i === 0 ? 0.684 : 0.49) - dt * 180
+    anchors.push({ point, far, near, weight: smoother(1 - dt / 0.26) })
   }
   const v = new Vector3()
   for (let round = 0; round < 6; round++) {
     for (let k = 0; k < anchors.length; k++) {
-      const { point, reach, dt } = anchors[round % 2 ? k : anchors.length - 1 - k]
+      const { point, far, near, weight } = anchors[round % 2 ? k : anchors.length - 1 - k]
       v.subVectors(point, origin)
       const n = v.length()
-      if (n <= reach) continue
-      v.y *= 0.385
-      origin.addScaledVector(v, ((1 - dt * 4.5) * (n - reach)) / n)
-      origin.y = Math.max(36.5, origin.y)
+      if (n < 0.01) continue
+      if (n > far) {
+        v.y *= 0.385
+        origin.addScaledVector(v, (weight * (n - far)) / n)
+        origin.y = Math.max(36.5, origin.y)
+      } else if (n < near) {
+        // Relieve a cramped knuckle gently back in +Z (never deeper into the keys) and mildly in Y.
+        v.y *= 0.28
+        if (v.z > 0) v.z = -v.z * 0.5
+        origin.addScaledVector(v, (weight * 0.75 * (n - near)) / n)
+        origin.y = Math.max(36.5, origin.y)
+      }
     }
   }
   return wrist
@@ -389,6 +399,11 @@ function reach(origin: Vector3, roots: Vector3[], tips: Tip[]) {
       const near = i === 0 ? 0.684 : 0.49
       const over = n - limit(n, d * near, d * 0.993)
       if (Math.abs(over) > 0.0) {
+        if (over < 0) {
+          v.y *= 0.35
+          // Never push a cramped wrist deeper into the keyboard (-Z); back it out (+Z) instead.
+          if (v.z > 0) v.z = -v.z * 0.5
+        }
         origin.addScaledVector(v, (tip.pin ** 8 * over) / n)
         origin.y = Math.max(origin.y, 33.2)
       }
@@ -731,9 +746,9 @@ export class HandPose {
       }
       this.pads[i].copy(points[3])
     }
-    // Retract horizontally past the key fronts before lowering to the lap.
-    if (rest > 0.52) {
-      const amount = (origin.y + 86) * ease((rest - 0.52) / 0.48)
+    // Overlap vertical lap descent smoothly with horizontal pull-back once clear of key fronts.
+    if (rest > 0.38) {
+      const amount = (origin.y + 86) * smoother((rest - 0.38) / 0.62)
       origin.y -= amount
       for (const points of this.handJoints) for (const p of points) p.y -= amount
       for (const p of this.pads) p.y -= amount
@@ -763,13 +778,14 @@ export class HandPose {
 function withdraw(hand: Guide, rest: number) {
   if (rest <= 0) return
   const p = hand.position
-  p.x = mix(p.x, 133, ease(rest * 1.18))
-  p.z = mix(p.z, 355, ease(rest * 1.45))
-  p.y = mix(p.y, 58, rest) + 16 * Math.sin(rest * Math.PI)
-  hand.pitch = mix(hand.pitch, -0.086, rest)
-  hand.yaw = mix(hand.yaw, 0.153, rest)
-  hand.roll = mix(hand.roll, -0.132, rest)
-  hand.leap *= 1 - rest
+  const s = smoother(rest)
+  p.x = mix(p.x, 133, s)
+  p.z = mix(p.z, 355, smoother(limit(rest * 1.22)))
+  p.y = mix(p.y, 58, s) + 14 * Math.sin(rest * Math.PI)
+  hand.pitch = mix(hand.pitch, -0.086, s)
+  hand.yaw = mix(hand.yaw, 0.153, s)
+  hand.roll = mix(hand.roll, -0.132, s)
+  hand.leap *= 1 - s
 }
 
 export interface HandSnapshot {
@@ -842,7 +858,10 @@ export class Performer {
   lean = 0
   constructor(notes: Strike[]) {
     this.parts = [new Part(notes, 'left'), new Part(notes, 'right')]
-    for (const part of this.parts) settle(part)
+    for (const part of this.parts) {
+      settle(part)
+      part.calibrate((t) => steer(part, t).position)
+    }
     this.paths = this.parts.map((p) => new Path(p))
     this.gesture = new Gesture((t) => {
       const { l, r } = this.guides(t)

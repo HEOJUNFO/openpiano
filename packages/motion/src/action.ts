@@ -8,6 +8,11 @@ export function ease(x: number) {
   const t = limit(x)
   return t * t * (3 - 2 * t)
 }
+/** C^2-smooth minimum-jerk step (zero velocity and acceleration at both endpoints). */
+export function smoother(x: number) {
+  const t = limit(x)
+  return t * t * t * (t * (t * 6 - 15) + 10)
+}
 export function pulse(t: number, center: number, width: number) {
   return Math.exp(-(((t - center) / width) ** 2))
 }
@@ -121,16 +126,93 @@ export class Action {
 export const home = [-54, -28, -5, 17, 39]
 const reaches = [112, 160, 174, 165, 146]
 const offsetsBlack = [63.5, 75, 82, 77, 68]
+const reachMinOffset = [-7, 12, 36, 63, 93]
+const reachMaxOffset = [-103, -75, -46, -18, 1]
+
+interface Cluster {
+  time: number
+  down: number
+  release: number
+  leave: number
+  x: number
+  low: number
+  high: number
+  z: number
+  yOffset: number
+  depth: number
+  thumb: number
+  across: number
+  outer: number
+  inside: number
+  roll: number
+  notes: Strike[]
+}
+
+function afterCluster(clusters: Cluster[], t: number) {
+  let l = 0
+  let r = clusters.length
+  while (l < r) {
+    const m = (l + r) >> 1
+    if (clusters[m].time > t) r = m
+    else l = m + 1
+  }
+  return l
+}
+
+/** Monotone Fritsch-Carlson cubic Hermite slope at knot `k` (zero overshoot, smooth carry-through). */
+function hermiteSlope(
+  tPrev: number,
+  vPrev: number,
+  tCur: number,
+  vCur: number,
+  tNext: number,
+  vNext: number,
+  flow: number,
+): number {
+  if (flow <= 0.001) return 0
+  const h0 = tCur - tPrev
+  const h1 = tNext - tCur
+  if (h0 <= 1e-4 || h1 <= 1e-4) return 0
+  const d0 = (vCur - vPrev) / h0
+  const d1 = (vNext - vCur) / h1
+  // Opposite directions or flat segment -> gentle settle at the turn (no overshoot).
+  if (d0 * d1 <= 0) return 0
+  // Weighted harmonic mean guarantees monotonicity inside [vPrev, vNext].
+  const w0 = 2 * h1 + h0
+  const w1 = h1 + 2 * h0
+  const slope = (w0 + w1) / (w0 / d0 + w1 / d1)
+  return slope * flow
+}
+
+function evalHermite(
+  v0: number,
+  v1: number,
+  m0: number,
+  m1: number,
+  u: number,
+  span: number,
+): number {
+  const u2 = u * u
+  const u3 = u2 * u
+  return (
+    (2 * u3 - 3 * u2 + 1) * v0 +
+    (u3 - 2 * u2 + u) * m0 * span +
+    (-2 * u3 + 3 * u2) * v1 +
+    (u3 - u2) * m1 * span
+  )
+}
 
 export class Part {
   readonly side: number
   readonly all: Strike[]
   readonly fingers: Strike[][]
+  private readonly clusters: Cluster[]
   constructor(events: Strike[], hand: Hand) {
     this.side = hand === 'right' ? 1 : -1
     this.all = events.filter((n) => n.hand === hand)
     this.fingers = Array.from({ length: 5 }, (_, i) => this.all.filter((n) => n.finger === i + 1))
     for (const n of this.all) n.center = n.x * this.side - home[n.finger - 1]
+    this.clusters = this.buildClusters()
     // Pick a point on the key once. A held finger must not slide with the wrist.
     for (const n of this.all) {
       const landing = this.phrase(n.time)
@@ -156,6 +238,143 @@ export class Part {
     }
   }
 
+  private buildClusters(): Cluster[] {
+    const groups: Strike[][] = []
+    for (const n of this.all) {
+      const last = groups[groups.length - 1]
+      if (last && n.time - last[0].time < 0.035) last.push(n)
+      else groups.push([n])
+    }
+    const clusters: Cluster[] = groups.map((notes) => {
+      let sx = 0
+      let sw = 0
+      let blackW = 0
+      let thumb = 0
+      let outer = 0
+      let inside = 0
+      let rollSum = 0
+      let low = -Infinity
+      let high = Infinity
+      let time = Infinity
+      let down = Infinity
+      let release = -Infinity
+      let leave = -Infinity
+      for (const n of notes) {
+        if (n.time < time) time = n.time
+        if (n.down < down) down = n.down
+        if (n.release > release) release = n.release
+        if (n.leave > leave) leave = n.leave
+        const anchor = n.finger === 1 || n.finger === 5 ? 1.25 : 1.0
+        const w = anchor * (0.75 + 0.45 * n.velocity)
+        sx += w * n.center
+        sw += w
+        if (n.dark) blackW += w
+        if (n.finger === 1) thumb = Math.max(thumb, n.dark ? 2 : 1)
+        if (n.dark && n.finger === 5) outer = 1
+        if (!n.dark && n.finger !== 1) inside = 1
+        rollSum += w * (n.finger - 3) * 0.04
+        const p = n.x * this.side
+        low = Math.max(low, p - reachMinOffset[n.finger - 1])
+        high = Math.min(high, p - reachMaxOffset[n.finger - 1])
+      }
+      const meanX = sx / (sw || 1)
+      const x = low <= high ? limit(meanX, low, high) : (low + high) / 2
+      const depth = blackW / (sw || 1)
+      const across = Math.max(0, thumb - 1)
+      const z = mix(122 - 19 * depth - 22 * Math.min(1, thumb), 47, across)
+      return {
+        time,
+        down,
+        release,
+        leave,
+        x,
+        low,
+        high,
+        z,
+        yOffset: 0,
+        depth,
+        thumb: Math.min(1, thumb),
+        across,
+        outer,
+        inside,
+        roll: limit(-rollSum / (sw + 0.002), -0.12, 0.12),
+        notes,
+      }
+    })
+
+    // Two light Zhu-style phrase-smoothing passes over adjacent clusters so rapid runs and
+    // black-key approaches anticipate smoothly instead of zigzagging note-by-note.
+    for (let pass = 0; pass < 2; pass++) {
+      const nextX = clusters.map((c) => c.x)
+      const nextZ = clusters.map((c) => c.z)
+      for (let k = 0; k < clusters.length; k++) {
+        const cur = clusters[k]
+        let wx = 1
+        let sumX = cur.x
+        let wz = 1
+        let sumZ = cur.z
+        if (k > 0) {
+          const prev = clusters[k - 1]
+          const dt = cur.time - prev.time
+          if (dt < 0.38) {
+            const w = smoother(1 - dt / 0.38) * 0.28
+            sumX += prev.x * w
+            wx += w
+          }
+          if (dt < 0.45) {
+            const w = smoother(1 - dt / 0.45) * 0.22
+            sumZ += prev.z * w
+            wz += w
+          }
+        }
+        if (k + 1 < clusters.length) {
+          const next = clusters[k + 1]
+          const dt = next.time - cur.time
+          if (dt < 0.42) {
+            const w = smoother(1 - dt / 0.42) * 0.34
+            sumX += next.x * w
+            wx += w
+          }
+          if (dt < 0.5) {
+            // Anticipate upcoming black-key / thumb-on-black depth up to ~500 ms early (Furuya 2013).
+            const w = smoother(1 - dt / 0.5) * (next.across > 0.5 ? 0.36 : 0.24)
+            sumZ += next.z * w
+            wz += w
+          }
+        }
+        const candX = sumX / wx
+        nextX[k] = cur.low <= cur.high ? limit(candX, cur.low, cur.high) : (cur.low + cur.high) / 2
+        nextZ[k] = sumZ / wz
+      }
+      for (let k = 0; k < clusters.length; k++) {
+        clusters[k].x = nextX[k]
+        clusters[k].z = nextZ[k]
+      }
+    }
+    return clusters
+  }
+
+  /**
+   * Align each cluster's target pose with the actual steered IK landing pose so the wrist
+   * glides directly from one real playing posture to the next without release/arrival lurches.
+   */
+  calibrate(sample: (t: number) => Vector3) {
+    const targets = this.clusters.map((c) => {
+      const base = this.phrase(c.time).position
+      const landed = sample(c.time)
+      return {
+        x: landed.x,
+        z: landed.z,
+        yOffset: limit(landed.y - base.y, -12, 12),
+      }
+    })
+    for (let k = 0; k < this.clusters.length; k++) {
+      this.clusters[k].x = targets[k].x
+      this.clusters[k].z = targets[k].z
+      this.clusters[k].yOffset = targets[k].yOffset
+    }
+  }
+
   /**
    * Put the pad of a finger on a white key, at a depth from the front edge. Only the narrow
    * part of a white key goes between the black keys, thus a deep pad moves to its centre.
@@ -174,109 +393,185 @@ export class Part {
       const prev = list[after(list, t) - 1]
       if (prev) last = Math.max(last, prev.leave)
     }
-    const gap = (next?.down ?? Infinity) - last
-    const pause = Math.min(t - last, (next?.down ?? Infinity) - t)
-    return ease((gap - 1.82) / 0.96) * ease((pause - 0.36) / 1.12)
+    const nextDown = next?.down ?? Infinity
+    const gap = nextDown - last
+    // Only withdraw to the lap on genuine multi-measure rests (>= 3.6 s),
+    // never detouring toward neutral during short 1-3 s pauses.
+    const longEnough = smoother((gap - 3.6) / 1.4)
+    if (longEnough <= 0) return 0
+    // Product of two C^2 ramps eliminates the V-shaped midpoint cusp and arrives
+    // seamlessly right into nextDown without freezing early above the keys.
+    const out = last === -Infinity ? 1 : smoother((t - last - 0.35) / 1.35)
+    const back = nextDown === Infinity ? 1 : ease((nextDown - t + 0.02) / 1.15)
+    return longEnough * out * back
   }
 
   phrase(t: number) {
     const i = after(this.all, t)
-    let sx = 0,
-      w = 0,
-      black = 0,
-      thumb = 0,
-      weight = 0,
-      accent = 0,
-      raise = 0,
-      roll = 0,
-      outer = 0,
-      inside = 0
-    const prior = this.all[i - 1],
-      next = this.all[i]
     const recent: Strike[] = []
+    let w = 0
+    let accent = 0
+    let raise = 0
     for (let j = Math.max(i - 22, 0); j < Math.min(this.all.length, i + 21); j++) {
       const n = this.all[j]
       if (n.time > t + 1.05) break
       const dt = Math.max(0, n.down - t, t - n.leave)
       const strength = 0.75 + 0.45 * n.velocity
-      const ww = strength * pulse(dt, 0, t < n.time ? 0.262 : 0.226)
-      const c = strength * pulse(dt, 0, 0.139)
-      sx += ww * n.center
-      w += ww
-      weight += c
-      if (n.dark) black += c
-      if (n.dark && n.finger === 5) outer = Math.max(outer, pulse(dt, 0, 0.132))
-      if (!n.dark && n.finger !== 1) inside = Math.max(inside, pulse(dt, 0, 0.123))
-      if (n.finger === 1) thumb = Math.max(thumb, pulse(dt, 0, 0.14) * (n.dark ? 2 : 1))
+      w += strength * pulse(dt, 0, 0.38)
       if (dt < 0.35) {
         recent.push(n)
         accent = Math.max(accent, pulse(t, n.time + 0.021, 0.102) * (0.4 + n.velocity))
         raise = Math.max(raise, pulse(t, n.time - 0.105, 0.106) * (0.36 + n.velocity))
-        roll += ww * (n.finger - 3) * 0.04
       }
     }
-    let x = sx / (w || 1)
-    if (w < 0.0001) {
-      x = next && (!prior || t > next.time - 0.78) ? next.center : (prior?.center ?? 159)
+
+    // Evaluate continuous C^2 cluster-to-cluster wrist trajectory (Fritsch-Carlson Hermite
+    // during flowing passages, minimum-jerk bell curve across detached gaps).
+    const cs = this.clusters
+    const ci = afterCluster(cs, t)
+    const prev = cs[ci - 1]
+    const next = cs[ci]
+
+    let x = 159
+    let z = 122
+    let yOffset = 0
+    let depth = 0
+    let thumb = 0
+    let across = 0
+    let outer = 0
+    let inside = 0
+    let roll = 0
+    let leap = 0
+    let floatArc = 0
+
+    if (!prev && next) {
+      x = next.x
+      z = next.z
+      yOffset = next.yOffset
+      depth = next.depth
+      thumb = next.thumb
+      across = next.across
+      outer = next.outer
+      inside = next.inside
+      roll = next.roll
+    } else if (prev && !next) {
+      x = prev.x
+      z = prev.z
+      yOffset = prev.yOffset
+      depth = prev.depth
+      thumb = prev.thumb
+      across = prev.across
+      outer = prev.outer
+      inside = prev.inside
+      roll = prev.roll
+    } else if (prev && next) {
+      const freeGap = next.down - prev.leave
+      const holdDur = prev.leave - prev.time
+      const stepDur = next.time - prev.time
+      // Only wait near prev.leave on genuine long sustained holds (> 0.65 s, e.g. whole-note bass).
+      // During flowing melodies and arpeggios, let the wrist glide continuously from prev.time to next.time
+      // (while the reach envelope below keeps held fingers comfortably anchored).
+      const waitHold = smoother((holdDur - 0.55) / 0.45) * smoother(freeGap / 0.14)
+      const tStart = mix(prev.time, Math.max(prev.time, prev.leave - 0.12), waitHold)
+      const tEnd = Math.max(tStart + 0.04, next.time)
+      const span = tEnd - tStart
+      const u = limit((t - tStart) / span)
+
+      // Fritsch-Carlson monotone Hermite tangents carry momentum smoothly through multi-note
+      // phrases and arpeggios up to ~0.85 s/note without pausing on every note or overshooting turns.
+      const prev2 = cs[ci - 2]
+      const next2 = cs[ci + 1]
+      const flow0 =
+        prev2 && waitHold < 0.85
+          ? (1 - waitHold) * smoother((0.85 - Math.max(stepDur, prev.time - prev2.time)) / 0.45)
+          : 0
+      const flow1 =
+        next2 && waitHold < 0.85
+          ? (1 - waitHold) * smoother((0.85 - Math.max(stepDur, next2.time - next.time)) / 0.45)
+          : 0
+      const s = smoother(u)
+      const blendHermite = Math.max(flow0, flow1)
+      if (blendHermite > 0.001) {
+        const mx0 = prev2
+          ? hermiteSlope(prev2.time, prev2.x, prev.time, prev.x, next.time, next.x, flow0)
+          : 0
+        const mx1 = next2
+          ? hermiteSlope(prev.time, prev.x, next.time, next.x, next2.time, next2.x, flow1)
+          : 0
+        const mz0 = prev2
+          ? hermiteSlope(prev2.time, prev2.z, prev.time, prev.z, next.time, next.z, flow0)
+          : 0
+        const mz1 = next2
+          ? hermiteSlope(prev.time, prev.z, next.time, next.z, next2.time, next2.z, flow1)
+          : 0
+        const hx = evalHermite(prev.x, next.x, mx0, mx1, u, span)
+        const hz = evalHermite(prev.z, next.z, mz0, mz1, u, span)
+        x = mix(mix(prev.x, next.x, s), hx, blendHermite)
+        z = mix(mix(prev.z, next.z, s), hz, blendHermite)
+      } else {
+        x = mix(prev.x, next.x, s)
+        z = mix(prev.z, next.z, s)
+      }
+      yOffset = mix(prev.yOffset, next.yOffset, s)
+      depth = mix(prev.depth, next.depth, s)
+      thumb = mix(prev.thumb, next.thumb, s)
+      across = mix(prev.across, next.across, s)
+      outer = mix(prev.outer, next.outer, s)
+      inside = mix(prev.inside, next.inside, s)
+      roll = mix(prev.roll, next.roll, s)
+
+      if (freeGap > 0.02) {
+        const drift = Math.abs(prev.x - next.x)
+        const airU = limit((t - prev.leave) / Math.max(0.04, next.down - prev.leave))
+        const airArc = Math.sin(airU * Math.PI) ** 2
+        const leapAmp = Math.min(26, Math.max(0, drift - 42) * 0.132) * smoother(freeGap / 0.08)
+        leap = leapAmp * airArc
+        // Single gentle floating breath across longer in-air pauses (replaces abrupt idle bumps).
+        floatArc = smoother((freeGap - 0.35) / 0.85) * airArc
+      }
     }
-    // Stop the wrist drifting through a chord when its notes have different lengths.
-    let low = -Infinity,
-      high = Infinity
+
+    // Keep the wrist inside the feasible reach envelope of any simultaneously held voices.
+    let low = -Infinity
+    let high = Infinity
     for (const n of recent) {
       const gap = Math.max(n.down - t, t - n.release, 0)
-      const p = n.x * this.side,
-        move = (gap * 1.6) ** 2 * 1000
-      low = Math.max(low, p - [-7, 12, 36, 63, 93][n.finger - 1] - move)
-      high = Math.min(high, p - [-103, -75, -46, -18, 1][n.finger - 1] + move)
+      const p = n.x * this.side
+      const move = (gap * 1.6) ** 2 * 1000
+      low = Math.max(low, p - reachMinOffset[n.finger - 1] - move)
+      high = Math.min(high, p - reachMaxOffset[n.finger - 1] + move)
     }
     if (Number.isFinite(low)) x = low <= high ? limit(x, low, high) : (low + high) / 2
-    const depth = black / (weight + 0.0001)
-    const idle = 1 - ease(w / 0.4)
-    let leap = 0
-    if (prior && next && prior.release < next.time) {
-      const gap = next.down - prior.leave
-      const phase = limit((t - prior.leave) / Math.max(0.01, gap))
-      const drift = Math.abs(prior.center - next.center)
-      leap = Math.min(26, Math.max(0, drift - 42) * 0.132) * Math.sin(phase * Math.PI) ** 2
-      if (gap > 0.78) {
-        x = mix(prior.center, next.center, ease(phase))
-      } else if (gap > 0.08 && drift > 82) {
-        const arc = ease((drift - 82) / 74) * ease((gap - 0.08) / 0.085)
-        const approach = ease((phase + 0.13) / 1.26)
-        x = mix(x, mix(prior.center, next.center, approach), arc)
-      }
-    }
+
+    const idle = 1 - smoother(w / 0.55)
     const breath = Math.sin(t * 2.9 + this.side)
-    const across = limit(thumb - 1)
     const extension = outer * (1 - 0.9 * across)
     const y =
       51.4 +
+      yOffset +
       3.6 * depth +
       3 * extension * inside +
       2.6 * raise -
       2.6 * accent +
       1.3 * breath +
-      idle * 10 +
+      floatArc * 7 +
       leap -
       // A thumb on a black key takes the hand in. A low and level hand keeps the fingers curved.
       5 * across
-    const z = mix(122 - 19 * depth - 22 * limit(thumb), 47, across) + 2.1 * breath + idle * 18
+    z = z + 2.1 * breath + floatArc * 10
     return {
       position: new Vector3(x, y, z),
       idle,
       leap,
       recent,
-      roll:
-        limit(-roll / (w + 0.002), -0.12, 0.12) -
-        0.238 * extension -
-        0.105 * limit(thumb) * (1 - across),
+      roll: roll - 0.238 * extension - 0.105 * thumb * (1 - across),
       pitch:
         0.016 +
         0.034 * raise -
         0.021 * accent +
         0.02 * breath +
         0.05 * across +
-        0.099 * limit(thumb) +
+        0.099 * thumb +
         0.072 * extension * inside,
       yaw: limit((184 - x) * 0.00055, -0.24, 0.25) - 0.16 * across,
     }
