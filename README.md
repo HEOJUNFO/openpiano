@@ -1,99 +1,125 @@
+<div align="center">
+
+<img src="public/mark.svg" alt="OpenPiano" width="52" height="52" />
+
 # OpenPiano
 
-Drop a piano MIDI file into the player to watch and hear a performance on an
-open-front upright piano. The keys, hammers, hands and wrists move with the score.
-The player includes a library of 332 classical piano pieces.
+**Watch and hear any piano MIDI file played on an open-front upright piano in your browser.**
 
-## Start the player
+[Play Live at openpiano.net](https://openpiano.net) · [Documentation](https://openpiano.net/docs) · [OpenAPI Spec](https://openpiano.net/openapi.json) · [llms.txt](https://openpiano.net/llms.txt)
 
-Use Node.js 22.12 or later and pnpm 10. I tested with Node.js 24.10, pnpm 10.8, Chrome and WebGL 2.
+<br />
+
+<img src="docs/media/demo.avif" alt="OpenPiano playing Beethoven's Für Elise with animated hands, keys, and upright hammers" width="860" />
+
+</div>
+
+<br />
+
+Drop a Standard MIDI File into the window, or pick from 332 built-in classical piano works, and OpenPiano performs it in real time. Every key dip, wooden wippen, felt hammer throw, wrist arc, and finger placement runs straight from the score and stays locked to the 48 kHz audio clock.
+
+Nothing leaves your machine. MIDI parsing, fingering planning, audio synthesis, and even 4K video export happen locally in your browser.
+
+---
+
+## Highlights
+
+- **Open-front upright mechanics.** All 88 keys drive individual levers, wippens, and felt hammers across six calibrated studio camera angles, plus an automatic **Film** director that cuts with the phrasing, pitch range, and rests of the music.
+- **Biomechanical two-hand fingering.** A dynamic-programming fingering solver runs in a Web Worker to assign natural left- and right-hand fingers across chords, scales, and arpeggios, feeding smooth wrist splines and collision-free hand inverse kinematics.
+- **48 kHz lossless studio piano audio.** Powered by 550 lossless 16-bit stereo FLAC recordings from Accurate-Salamander Grand Piano V6.3 across 16 velocity layers, per-key tuning, three-layer sympathetic string release resonances, and chromatic key and pedal mechanics.
+- **332 classical works built in.** Browse works by 25 composers including Bach, Beethoven, Brahms, Chopin, Debussy, Liszt, Mozart, Rachmaninoff, Schubert, Schumann, and Tchaikovsky.
+- **Local 4K video export.** Render offline 48 kHz stereo audio and multi-exposure motion-blurred 3D frames into downloadable MP4 (H.264/AAC) or WebM (VP9/Opus) files at 720p, 1080p, or 4K (24, 30, or 60 fps) using browser WebCodecs.
+- **Playable by AI agents.** Exposes eight tools over [WebMCP](https://webmachinelearning.github.io/webmcp/) in the browser and [MCP](https://modelcontextprotocol.io/) over stdio or Streamable HTTP, so an assistant can play notes, chords, ABC compositions, or classical pieces live.
+
+---
+
+## Camera Views & Modes
+
+<table>
+  <tr>
+    <td width="50%">
+      <img src="docs/media/treble.jpg" alt="Treble camera view playing Beethoven's Moonlight Sonata" />
+      <br />
+      <sub><strong>Treble stage.</strong> Warm key-lit view down the keyboard and exposed upright hammer rail.</sub>
+    </td>
+    <td width="50%">
+      <img src="docs/media/overhead.jpg" alt="Overhead 88-key camera view playing Chopin's Ballade No. 1" />
+      <br />
+      <sub><strong>Overhead 88-key view.</strong> Full keyboard framing for studying hand posture and fingering.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/media/pov.jpg" alt="First-person pianist POV playing Debussy's Clair de lune" />
+      <br />
+      <sub><strong>First-person POV.</strong> Look down at the keys and action from the pianist's bench.</sub>
+    </td>
+    <td width="50%">
+      <img src="docs/media/agent.jpg" alt="Agent mode on Bass camera view playing a jazz chord turnaround" />
+      <br />
+      <sub><strong>Agent mode (Bass angle).</strong> Minimal distraction-free stage whenever an AI agent takes over the piano.</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## Quick Start
+
+Requires Node.js 22.12+, pnpm 10, and a WebGL 2 browser (tested with Node.js 24.10, pnpm 10.8, and Chrome).
 
 ```sh
 pnpm install
 pnpm dev
 ```
 
-Open the local address that Vite prints. The player starts with one of 14
-very well-known pieces, for example *Für Elise* or *Clair de lune*. Chance
-selects the piece at each page load. The piece does not start to play.
-Select **Play**. To use your own music, select **Open MIDI** or drop one
-Standard MIDI File (format 0 or 1) anywhere in the window.
-The file stays in the browser. The app loads its fonts, models and piano
-samples from the same server as the page.
+Open the local URL Vite prints. OpenPiano loads a familiar piece (such as *Für Elise* or *Clair de lune*) without autoplaying; press **Space** or click **Play** to begin, or drag any `.mid`, `.midi`, or `.kar` file anywhere onto the window.
 
-- Select the title in the player bar to open the list of pieces. Type to
-  find a composer or a piece. Use the arrow keys to move in the list. Select
-  a piece to play it. The Enter key in the search field plays the first
-  piece that matches. A choice, a click outside the list or the Escape key
-  closes the list.
-- The player bar is one row. It holds the playback buttons, the title, the
-  timeline, the speed, the camera, the hands button, the volume, the frame
-  button and the full-screen button. A short bar folds the volume slider,
-  the camera name and the times away.
-- The camera button opens the camera list. **Film** selects shots from the
-  notes, rests, pitch range and note density. Choose a fixed camera to study
-  one passage. **Overhead** shows all 88 keys.
-- The hands button hides the performer and shows the performer again. The
-  keys and the action move in the two states.
-- The **21:9** button changes the picture between the full height of the
-  window and a 21:9 band. An exported video always has the 16:9 shape.
-- Drag the timeline to seek. Decrease the speed to study a passage.
-- A click on the picture does not start or stop the play. Use the play
-  button or the Space key.
-- During the play, the buttons and the player bar go out of view when the
-  pointer is still. The mark and the name of the app stay in view. Move the
-  pointer or press a key to show the controls again.
-- The header has three buttons: **Open MIDI**, **Export video** and
-  **Score details**. A narrow window shows only their icons.
-- **Score details** shows the length, the number of notes and the warnings
-  of the score.
-- **Export video** uses the selected camera, playback speed and volume.
-  Mute also silences the export. Hidden hands stay hidden in the video. Select a range, resolution and frame rate,
-  then select **Render video** and **Save video**. Keep the tab open.
+### Keyboard Shortcuts
 
 | Key | Action |
 | --- | --- |
-| Space | Play or pause |
-| Left or right arrow | Move five seconds in the score |
-| Home | Return to the start |
-| C | Change the camera |
-| H | Show or hide the hands |
-| W | Change between the full height and the 21:9 band |
-| L | Open the list of pieces |
-| N | Play the next piece |
-| P | Return to the start, then go to the previous piece |
-| M | Mute or restore the sound |
-| F | Enter or leave full screen |
+| `Space` | Play or pause |
+| `Left` / `Right` | Seek backward or forward 5 seconds |
+| `Home` | Jump back to the start |
+| `L` | Open the 332-piece library search |
+| `C` | Cycle cameras (`Film`, `Treble`, `Bass`, `Keys`, `Level`, `Overhead`, `First person`) |
+| `H` | Show or hide the hands (keys and hammers keep moving) |
+| `W` | Toggle 16:9 full height and 21:9 cinema frame |
+| `N` / `P` | Next piece, or restart / previous piece |
+| `M` | Mute or restore volume |
+| `F` | Toggle full screen |
 
-## Let an agent play the piano (WebMCP & MCP)
+During playback, the controls fade out once the pointer rests, leaving only the subtle OpenPiano watermark. Move the pointer or press any key to bring the bar back.
 
-OpenPiano exposes eight tools to AI agents over both
-[WebMCP](https://webmachinelearning.github.io/webmcp/) (for in-browser agents)
-and the [Model Context Protocol (MCP)](https://modelcontextprotocol.io/)
-(for external desktop/CLI agents such as Claude Code, Claude Desktop, Cursor,
-or Antigravity).
+---
+
+## Let an AI Agent Play the Piano (WebMCP & MCP)
+
+OpenPiano lets AI agents perform directly on the 3D piano through both in-browser **WebMCP** and external **MCP** clients (Claude Code, Claude Desktop, Cursor, Antigravity, and others).
 
 ```text
-external MCP agent (stdio / HTTP) ─> @openpiano/mcp ─(WS :4177)─┐
-in-browser agent (WebMCP) ─────────> document.modelContext ─────┼─> tool ─> player
-script in the page ────────────────> window.openPiano ──────────┘
+external MCP agent (stdio / HTTP) -> @openpiano/mcp -(WS :4177)-+
+in-browser agent (WebMCP) ---------> document.modelContext -----+-> tool -> player
+page script -----------------------> window.openPiano ----------+
 ```
 
-| Tool | Function |
+### Live Player Tools
+
+| Tool | What it does |
 | --- | --- |
-| `play_notes` | Play individual notes (`"C4"`, `"F#3"`, `"Bb4"`, or MIDI `21–108`) as a sequence, chord, or arpeggio |
-| `play_chord` | Play a named chord (`"Cmaj7"`, `"F#m7b5"`, `"C/E"`) or progression (`["Dm7", "G7", "Cmaj7"]`) with two-hand voicing |
-| `play_music` | Play full two-hand music via ABC notation, exact timed note events (with optional pedals), or base64 MIDI |
+| `play_notes` | Play note names (`"C4"`, `"F#3"`, `"Bb4"`) or MIDI pitches (`21-108`) as a melody, chord, or arpeggio |
+| `play_chord` | Play named chords (`"Cmaj7"`, `"F#m7b5"`, `"C/E"`) or progressions (`["Dm7", "G7", "Cmaj7"]`) with two-hand voicing |
+| `play_music` | Perform full two-hand scores via ABC notation, exact timed notes (with optional pedals), or base64 MIDI |
 | `find_pieces` | Search the 332-piece classical library by composer or title |
-| `play_piece` | Load and play one piece from the classical library |
-| `control_playback` | Play, pause, restart, or seek to a position |
-| `configure_player` | Set camera angle (`auto`, `treble`, `bass`, `touch`, `level`, `intimate`, `pov`), speed, volume, mute, hands, or 21:9 frame |
-| `get_player_state` | Read current piece metadata, playback position, camera, speed, volume, hands, and frame mode |
+| `play_piece` | Load and play a work from the library by ID |
+| `control_playback` | Play, pause, restart, or seek to a timestamp |
+| `configure_player` | Set camera, speed (`0.25-2`), volume, mute, hands visibility, or 21:9 cinema frame |
+| `get_player_state` | Read active piece metadata, playback time, and player settings |
 
-### Connect an external MCP client (stdio or Streamable HTTP)
+### Connect an External MCP Client
 
-Add OpenPiano to your MCP client configuration (Claude Code, Claude Desktop,
-Cursor, Antigravity, etc.):
+Add OpenPiano to your MCP client config:
 
 ```json
 {
@@ -106,204 +132,118 @@ Cursor, Antigravity, etc.):
 }
 ```
 
-Or run the standalone Streamable HTTP MCP server on `http://127.0.0.1:4177/mcp`:
+Or run the local Streamable HTTP server on `http://127.0.0.1:4177/mcp`:
 
 ```sh
 pnpm mcp:http
 ```
 
-How it connects to the website:
-- OpenPiano's MCP server hosts a loopback WebSocket bridge at `ws://127.0.0.1:4177/ws`
-  (and serves `dist/` at `http://127.0.0.1:4177/` if you have run `pnpm build`).
-- Any OpenPiano tab opened on `localhost` / `127.0.0.1` (`pnpm dev`, `pnpm preview`, or
-  `http://127.0.0.1:4177/`) connects to the bridge automatically. Multiple stdio MCP
-  clients share the same bridge hub seamlessly.
-- On a remote host, append `?mcp=1` (or `?mcp=ws://127.0.0.1:4177/ws`) to pair that tab
-  with your local MCP server, or pass `?mcp=off` on localhost to disable auto-connect.
-- The MCP server also exposes resources (`openpiano://state`, `openpiano://library`,
-  `openpiano://guide/composing`) and prompts (`play-chord-progression`, `compose-piano-piece`).
+Any OpenPiano tab on `localhost` or `127.0.0.1` auto-connects to the bridge at `ws://127.0.0.1:4177/ws` (add `?mcp=off` to opt out). To link the hosted web app to your local MCP server, open `https://openpiano.net/?mcp=1`.
 
-### Examples
+For remote read-only catalog search, composing guides, and prompts without running anything locally, point any Streamable HTTP MCP client at `https://openpiano.net/mcp`.
 
-Play a single chord or progression:
+### Quick Examples
+
+Play a jazz turnaround in the browser console or from a WebMCP agent:
 
 ```js
 await window.openPiano.callTool('play_chord', {
-  chords: ['Dm7', 'G7', 'Cmaj7'],
+  chords: ['Dm9', 'G13', 'Cmaj9'],
   style: 'arpeggio',
 })
 ```
 
-Play individual notes or a scale:
+Write and perform a two-hand piece with ABC notation (`V:1` right hand, `V:2 clef=bass` left hand):
 
 ```js
-await window.openPiano.callTool('play_notes', {
-  notes: ['C4', 'E4', 'G4', 'B4', 'C5'],
-  style: 'arpeggio',
+await window.openPiano.callTool('play_music', {
+  title: 'Evening Prelude',
+  abc: `X:1
+M:3/4
+L:1/8
+Q:1/4=96
+K:C
+V:1 clef=treble
+E2 G2 c2 | B4 A2 | G2 e2 d2 | c6 |
+V:2 clef=bass
+C,4 G,2 | F,4 C2 | G,4 B,2 | C,6 |`,
 })
 ```
 
-`play_music` takes full music in one of three forms:
+Why ABC notation for LLMs? It avoids manual timestamp math, supports keys, accidentals, chords, tuplets, grace notes, repeats, and tempo changes, and uses roughly 6x fewer tokens than JSON note arrays (measured on a 72-note waltz with `o200k_base`):
 
-```ts
-interface PlayMusicInput {
-  /** ABC notation. V:1 is the right hand and V:2 is the left hand. */
-  abc?: string
-  /** Exact note events (MIDI pitch 21–108 or note name like "C4"). */
-  notes?: { pitch: number | string; time: number; duration: number; velocity?: number; hand?: 'left' | 'right' }[]
-  /** Optional sustain pedal spans for `notes`, in the selected `unit`. */
-  pedals?: { time: number; duration: number }[]
-  /** The unit of `time` and `duration` in `notes`. Default: seconds. */
-  unit?: 'seconds' | 'beats'
-  /** Quarter notes for each minute, for the unit "beats". Default 120. */
-  tempo?: number
-  /** A Standard MIDI File as base64 text. */
-  midi_base64?: string
-  title?: string
-  /** Default true. */
-  autoplay?: boolean
-}
-```
-
-ABC notation is the first choice for an agent that writes full pieces itself.
-Language models write it with few faults, and the agent does no time
-arithmetic. It is also the shortest form. For one waltz of 72 notes, with
-one tokenizer (`o200k_base`):
-
-| Form | Tokens |
+| Format | Tokens |
 | --- | --- |
 | `abc` | 235 |
 | `midi_base64` | 543 |
-| `notes` with the unit "beats" | 1165 |
-| `notes` with the unit "seconds" | 1431 |
+| `notes` (`unit: "beats"`) | 1,165 |
+| `notes` (`unit: "seconds"`) | 1,431 |
 
-Use `notes` for exact timing and for the loudness of each note. Use
-`midi_base64` when the agent has a MIDI file.
+If a browser withholds audio before the user clicks the page, the tool still loads the score cleanly and returns `playing: false` with a prompt asking the user to click **Play**.
 
-The result is an object. `ok: false` comes with an `error` text that says
-what to correct. `warnings` name a bar with a wrong length and voices that
-do not end together, thus the agent can correct its tune and send it again.
+---
 
-```json
-{ "ok": true, "title": "Lantern Waltz", "composer": "An Agent", "notes": 72,
-  "duration_seconds": 12.4, "position_seconds": 0, "playing": true, "warnings": [] }
+## Public Catalog API
+
+The hosted site also exposes a read-only REST API documented by [openapi.json](https://openpiano.net/openapi.json) and supports `Accept: text/markdown` content negotiation across its pages.
+
+```sh
+curl "https://openpiano.net/api/v1/pieces?q=chopin+nocturne&limit=5"
+curl -H "Accept: text/markdown" https://openpiano.net/
 ```
 
-A tool call is not a user gesture. A browser can hold the sound of a page
-until a person acts on it. The result then has `playing: false` and a
-`sound` text, and the page asks the person to select **Play**.
-
-### WebMCP in Chrome
-
-WebMCP is behind a feature flag in Chrome. Start Chrome with
-`--enable-features=WebMCP`, or set `chrome://flags/#enable-webmcp-testing`.
-OpenPiano registers all eight tools via `document.modelContext.registerTool`
-(with fallback to `navigator.modelContext`). The **WebMCP** pane in DevTools
-lists the tools and runs them. In a browser without WebMCP, scripts in the
-page can call the same tools through `window.openPiano`.
-
-The ABC reader knows the header fields, keys and modes, accidentals,
-lengths, chords, rests, ties, tuplets, broken rhythm, grace notes, voices,
-dynamics, repeats with endings and tempo changes.
+---
 
 ## Architecture
 
-OpenPiano is organized as a pnpm workspace with strict unidirectional
-TypeScript project references (`tsc -b`):
+OpenPiano is structured as a pnpm workspace with strict unidirectional TypeScript project references (`tsc -b`):
 
 ```text
-apps/web (@openpiano/web)                Composition root, DOM UI, worker, video export
-  ├── @openpiano/agent                   Shared tools, WebMCP registration, browser MCP bridge
-  ├── @openpiano/stage                   Three.js WebGL 2 upright piano stage & lens pass
-  │     └── @openpiano/motion            Action physics, hand/arm IK, camera director
-  ├── @openpiano/audio                   Web Audio sampled grand piano & offline render
-  └── @openpiano/fingering               Biomechanical hand & finger assignment solver
-        └── @openpiano/score             Pure domain core: types, MIDI, ABC, chords, catalogue
-packages/mcp (@openpiano/mcp)            Node.js MCP server (stdio + Streamable HTTP) & WS bridge hub
+apps/web (@openpiano/web)        Composition root, HUD, Web Worker, WebCodecs video export
+  ├── @openpiano/agent           Shared tool definitions, WebMCP registration, MCP bridge
+  ├── @openpiano/stage           WebGL 2 upright piano, dual-quaternion skinning, lens pass
+  │     └── @openpiano/motion    Action physics, wrist splines, hand/arm IK, camera director
+  ├── @openpiano/audio           Progressively streamed lossless FLAC engine & offline DSP
+  └── @openpiano/fingering       Biomechanical two-hand fingering planner
+        └── @openpiano/score     Domain core: MIDI, ABC, chords, 332-piece catalogue
+packages/mcp (@openpiano/mcp)    Node.js MCP server (stdio + Streamable HTTP) & WS bridge hub
+api/                             Vercel read-only catalog API & remote Streamable HTTP MCP
 ```
 
-## Build and test
+Under the hood, a MIDI file flows through four stages:
+
+1. **Parse & plan (Web Worker):** Converts MIDI, ABC, or chords into note and pedal timelines, then runs the fingering planner off the main thread.
+2. **Motion & physics:** Drives 88 key and hammer trajectories, monotone chord-cluster wrist splines, collision-free hand IK, and automatic camera cuts.
+3. **WebGL 2 stage & lens:** Draws the piano action against Cycles-baked studio lightmaps, dual-quaternion skinned hands, precomputed cloth sleeves, soft Vogel-disk shadows, glossy key reflections, depth-of-field bokeh, bloom, and subtle studio dust.
+4. **Audio & export:** Streams only the active playback window of lossless FLAC samples into Web Audio (backed by a shared LRU cache) and reuses identical EQ, room convolution, and limiting for offline MP4/WebM export.
+
+---
+
+## Build & Test
 
 ```sh
-pnpm check
-pnpm test
-pnpm test:browser
-pnpm preview
+pnpm check         # Strict TypeScript project-reference check across all packages and tests
+pnpm test          # Unit tests for score, fingering, motion, audio, agent, and MCP
+pnpm test:browser  # Production build + full Playwright E2E, layout, WebMCP, and MCP suite
+pnpm build         # Static production build into dist/
+pnpm preview       # Serve dist/ locally
 ```
 
-The browser test builds the site and runs Playwright with local Chrome.
-It checks file drops, seven screen sizes, layout shifts during the load,
-playback, the brand during the play, camera selection, the hands button, the
-frame button, the list of pieces, keyboard controls, export, cancellation
-and recovery after a bad file. It checks that each control stays in the
-window in the full-screen state of four screen sizes. It also calls the
-agent tools through WebMCP.
-For a static build alone, run `pnpm build`. Serve **only `dist/`** over
-HTTPS or localhost. The browser needs an HTTP origin for modules, workers
-and audio files. Keep the exported videos and editable model outside this
-directory.
+<details>
+<summary><strong>Rebuilding 3D assets, soundfont, and classical library</strong></summary>
 
-## Performance and limits
+### 3D Upright Piano & Hands
 
-```text
-MIDI file -> score and pedal events -> sampled piano -> audio clock
-                  |                                        |
-                  v                                        v
-            hand and finger plan -> joint poses + action -> WebGL frame
-                  |                                        |
-                  +---------------> camera plan -----------+
-                                                           |
-                 offline stereo audio + sampled frames -> video file
-```
-
-MIDI gives the notes and timings. OpenPiano estimates the fingering. A real
-pianist can choose a different fingering. A hand rolls a chord that is a
-little wider than its span, for example a tenth: it plays the far note
-0.12 s after the other notes. If the two hands cannot reach a note in a
-different case, or cannot reach it in time, no hand plays that note. The
-player reports these notes and keeps them in the audio. It skips percussion
-and pitches outside A0 through C8.
-
-The sound uses lossless 48 kHz 16-bit stereo FLAC samples from Accurate-Salamander
-Grand Piano V6.3 (all 16 velocity layers, 88-key tuning, 3-layer sympathetic
-string-resonance releases, and chromatic key/pedal mechanics). The visible instrument is an
-open-front upright piano, framed on the keyboard, action and hands. The
-camera views use Cycles lighting from six fixed positions. One warm lamp on
-the far side of each camera lights the action and the keys. WebGL draws the
-moving parts, the hands, the sleeves, shadows and reflections. A lens pass
-keeps the hands sharp and adds depth of field, a faint glow, lit dust and
-film grain. The audio clock sets the live pose. Video export samples several
-poses within each moving frame.
-
-Export needs WebCodecs. The app tries H.264 and AAC in MP4, then VP9 and Opus
-in WebM. A 4K video needs more memory and hardware encoder support. If a long
-export exceeds the memory limit, use a shorter range or lower resolution.
-The movie title comes from the MIDI title or filename. The exported audio
-includes a sample credit in its metadata.
-
-## Rebuild the 3D assets
-
-The web assets are already in `public/stage`. To edit the upright, change the
-dimensions and materials under `art/instrument/`. These commands use Blender
-5.2. The full bake also needs `cwebp`.
+Pre-built web assets already live in `public/stage/`. Rebuilding the upright cabinet requires Blender 5.2 and `cwebp`:
 
 ```sh
-sh art/instrument/build.sh model
-sh art/instrument/build.sh bake
+sh art/instrument/build.sh model   # Builds exports/Upright.blend with six calibrated cameras
+sh art/instrument/build.sh bake    # Rebuilds meshes, keyboard layout, and 4K lightmaps (PIANO_CPU=1 for CPU)
 ```
 
-The first command saves the upright, six cameras and the lighting of the
-treble view to `exports/Upright.blend`. This file contains the instrument. The browser builds
-and animates the performer. The second command rebuilds the geometry,
-keyboard data and 4K light maps. Set `PIANO_CPU=1` for CPU rendering.
-`packages/motion/src/data/views.json` holds the cameras. `packages/stage/src/data/lights.json`
-holds the position of the key light for each camera. The browser reads both files, so the shadows of
-the hands agree with the light maps.
+Camera poses live in `packages/motion/src/data/views.json` and matching lamp positions live in `packages/stage/src/data/lights.json`.
 
-To rebuild the hands, use Blender Studio's Human Base Meshes bundle v1.4.1,
-the hand asset in [the model credits](public/stage/credits.txt) and Python
-with NumPy, SciPy and trimesh. Set `HAND_BUNDLE` to the path of
-`human_base_meshes_bundle.blend`.
+To rebuild the rigged hand geometry, point `HAND_BUNDLE` at Blender Studio's Human Base Meshes bundle v1.4.1 (`human_base_meshes_bundle.blend`) with Python, NumPy, SciPy, and trimesh:
 
 ```sh
 blender --background --factory-startup --disable-autoexec "$HAND_BUNDLE" \
@@ -311,35 +251,29 @@ blender --background --factory-startup --disable-autoexec "$HAND_BUNDLE" \
 python3 art/performer/rig.py
 ```
 
-## Rebuild the library
+### Soundbank & Classical MIDI Catalogue
 
-The piano soundbank comes from Accurate-Salamander Grand Piano V6.3
-([zynthian-salamander-grand](https://github.com/jlearman/zynthian-salamander-grand),
-remastered by Chisato Yamauchi and tuned by Hiroharu Narikawa from Alexander Holm's
-Salamander Grand Piano V3, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)).
-The soundfont importer standardizes all 550 lossless 48 kHz 16-bit FLAC samples into
-`public/music/grand/` and extracts per-key tuning, layer gains, release decay, and
-sympathetic resonance calibration into `packages/audio/src/calibration.json` (requires `ffmpeg`):
+Import and calibrate the 550 lossless 48 kHz 16-bit FLAC samples from [zynthian-salamander-grand](https://github.com/jlearman/zynthian-salamander-grand) (requires `ffmpeg`):
 
 ```sh
 node --import tsx art/music/soundfont.ts /path/to/zynthian-salamander-grand
 ```
 
-The 332 classical piano pieces come from Bernd Krueger's Classical Piano MIDI
-Page ([piano-midi.de](http://www.piano-midi.de)), licensed under
-[CC BY-SA 3.0 Germany](https://creativecommons.org/licenses/by-sa/3.0/de/deed.en).
-All 25 composers died in or before 1943, so the underlying musical compositions
-are in the public domain worldwide. The import script copies the verified MIDI
-files into `public/music/classics/`, writes the catalogue with per-piece
-attribution and license metadata to `packages/score/src/catalogue/classics.json`, and writes a
-per-file license ledger to `public/music/classics/LICENSES.tsv`.
+Re-import the 332 verified classical MIDI works and regenerate `packages/score/src/catalogue/classics.json` and `public/music/classics/LICENSES.tsv`:
 
 ```sh
 node --import tsx art/music/classics.ts /path/to/ClassicalPianoMIDI-dataset
 ```
 
-See [music credits](public/music/credits.txt),
-[Salamander Grand license notice](public/licenses/salamander-grand.txt), and
-[piano-midi.de license notice](public/licenses/piano-midi.txt) for full
-attribution and suggested export credits. Font licences are in
-`public/licenses/`. The build writes library licences to `dist/third-party.md`.
+</details>
+
+---
+
+## Credits & Licenses
+
+| Asset | Source | License |
+| --- | --- | --- |
+| Piano samples (48 kHz FLAC) | Accurate-Salamander Grand Piano V6.3 (Chisato Yamauchi, Hiroharu Narikawa, Jeff Learman; adapted from Alexander Holm's Salamander Grand Piano V3) | [CC BY 3.0](public/licenses/salamander-grand.txt) |
+| 332 classical MIDI works | Bernd Krueger's [Classical Piano MIDI Page](http://www.piano-midi.de) (all 25 composers in the public domain worldwide) | [CC BY-SA 3.0 DE](public/licenses/piano-midi.txt) |
+| Hand base mesh | Blender Studio Human Base Meshes bundle v1.4.1 | See [stage credits](public/stage/credits.txt) |
+| Full attribution ledgers | [Music credits](public/music/credits.txt) · [MIDI license ledger](public/music/classics/LICENSES.tsv) · `dist/third-party.md` | Various open licenses |
