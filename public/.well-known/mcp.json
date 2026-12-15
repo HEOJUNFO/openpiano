@@ -1,0 +1,38 @@
+{
+  "name": "openpiano",
+  "title": "OpenPiano — 3D Concert Piano MIDI Player",
+  "version": "1.0.0",
+  "protocolVersion": "2025-03-26",
+  "transport": "streamable-http",
+  "endpoint": "https://openpiano.net/mcp",
+  "documentationUrl": "https://openpiano.net/docs",
+  "mcpServers": {
+    "openpiano": {
+      "url": "https://openpiano.net/mcp",
+      "transport": "streamable-http"
+    }
+  },
+  "capabilities": {
+    "tools": true,
+    "resources": true,
+    "prompts": true
+  },
+  "tools": [
+    {
+      "name": "find_pieces",
+      "description": "Search OpenPiano's 332-piece built-in classical piano library by composer or work title."
+    },
+    {
+      "name": "get_piece",
+      "description": "Get full metadata, duration, MIDI URL, and license attribution for a piece by catalog ID."
+    },
+    {
+      "name": "list_composers",
+      "description": "List all 25 classical composers in the built-in OpenPiano repertoire."
+    },
+    {
+      "name": "list_player_tools",
+      "description": "List all eight interactive WebMCP and local MCP piano performance tools."
+    }
+  ]
+}

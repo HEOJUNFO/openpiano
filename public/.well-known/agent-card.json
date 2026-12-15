@@ -1,0 +1,51 @@
+{
+  "name": "OpenPiano",
+  "description": "3D concert piano MIDI player with 332 classical works, 48 kHz lossless Accurate-Salamander Grand Piano audio, biomechanical two-hand fingering, and eight WebMCP/MCP tools for live piano performance.",
+  "url": "https://openpiano.net/",
+  "documentationUrl": "https://openpiano.net/docs",
+  "version": "1.0.0",
+  "protocolVersion": "0.3.0",
+  "provider": {
+    "organization": "OpenPiano",
+    "url": "https://openpiano.net/"
+  },
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false,
+    "stateTransitionHistory": false
+  },
+  "defaultInputModes": ["application/json", "text/plain", "audio/midi"],
+  "defaultOutputModes": ["application/json", "text/markdown"],
+  "skills": [
+    {
+      "id": "play-notes-and-chords",
+      "name": "Play Piano Notes and Chords",
+      "description": "Perform individual notes, scales, named chords, and two-hand chord progressions live on the 3D upright piano.",
+      "tags": ["piano", "music", "chords", "scales", "webmcp", "mcp"],
+      "examples": [
+        "Play a Dm7 - G7 - Cmaj7 jazz turnaround as an arpeggio",
+        "Play a C major scale starting from middle C"
+      ]
+    },
+    {
+      "id": "perform-music-scores",
+      "name": "Perform Full Two-Hand Music",
+      "description": "Render and perform two-hand compositions from ABC notation, timed note lists with sustain pedals, or Standard MIDI Files.",
+      "tags": ["abc-notation", "midi", "composition", "fingering", "3d-piano"],
+      "examples": [
+        "Compose and play a short waltz in C minor with right and left hands",
+        "Load and perform a base64-encoded MIDI file"
+      ]
+    },
+    {
+      "id": "classical-library-performance",
+      "name": "Search and Play Classical Repertoire",
+      "description": "Search 332 built-in classical piano pieces across 25 composers and control playback, tempo, hands visibility, and six cinematic camera angles.",
+      "tags": ["classical-music", "repertoire", "camera", "practice"],
+      "examples": [
+        "Find and play Chopin's Nocturne in E-flat major at 0.75x speed from the overhead camera",
+        "Play Debussy's Clair de lune in Film mode"
+      ]
+    }
+  ]
+}

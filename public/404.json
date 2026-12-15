@@ -1,0 +1,9 @@
+{
+  "error": {
+    "code": "NOT_FOUND",
+    "message": "The requested OpenPiano resource or API endpoint was not found.",
+    "hint": "Consult https://openpiano.net/openapi.json for public REST endpoints, https://openpiano.net/mcp for Streamable HTTP MCP, or https://openpiano.net/llms.txt for documentation.",
+    "docs": "https://openpiano.net/docs",
+    "openapi": "https://openpiano.net/openapi.json"
+  }
+}

@@ -1,0 +1,114 @@
+{
+  "serverInfo": {
+    "name": "openpiano",
+    "title": "OpenPiano — 3D Concert Piano MIDI Player",
+    "version": "1.0.0",
+    "description": "Query 332 classical piano works over Streamable HTTP MCP or control the photorealistic 3D upright piano live via WebMCP and local MCP.",
+    "websiteUrl": "https://openpiano.net/",
+    "documentationUrl": "https://openpiano.net/docs"
+  },
+  "protocolVersion": "2025-03-26",
+  "transport": "streamable-http",
+  "endpoint": "https://openpiano.net/mcp",
+  "transports": [
+    {
+      "type": "streamable-http",
+      "url": "https://openpiano.net/mcp",
+      "description": "Remote stateless Streamable HTTP MCP endpoint for catalog search, composer discovery, resources, and prompts"
+    },
+    {
+      "type": "webmcp",
+      "url": "https://openpiano.net/",
+      "description": "In-browser WebMCP registration via document.modelContext.registerTool and window.openPiano for live 3D piano playback"
+    },
+    {
+      "type": "stdio",
+      "command": "pnpm --dir /path/to/openpiano --silent mcp",
+      "description": "Local stdio MCP server paired with a live browser tab"
+    }
+  ],
+  "capabilities": {
+    "tools": true,
+    "resources": true,
+    "prompts": true
+  },
+  "resources": [
+    {
+      "uri": "openpiano://library",
+      "name": "Classical piano library (332 works)",
+      "mimeType": "application/json"
+    },
+    {
+      "uri": "openpiano://guide/composing",
+      "name": "ABC and MIDI composing guide",
+      "mimeType": "text/markdown"
+    }
+  ],
+  "prompts": [
+    {
+      "name": "play-chord-progression",
+      "description": "Voice and perform a chord progression on OpenPiano"
+    },
+    {
+      "name": "compose-piano-piece",
+      "description": "Compose and perform a two-hand piano piece in ABC notation"
+    }
+  ],
+  "tools": [
+    {
+      "name": "find_pieces",
+      "description": "Search the 332-piece built-in classical piano library by composer or title.",
+      "annotations": { "readOnlyHint": true }
+    },
+    {
+      "name": "get_piece",
+      "description": "Retrieve full metadata, duration, direct MIDI URL, and attribution for a piece by catalog ID.",
+      "annotations": { "readOnlyHint": true }
+    },
+    {
+      "name": "list_composers",
+      "description": "List all 25 classical composers in the built-in repertoire with piece counts.",
+      "annotations": { "readOnlyHint": true }
+    },
+    {
+      "name": "list_player_tools",
+      "description": "List all eight interactive WebMCP and local MCP live piano performance tools.",
+      "annotations": { "readOnlyHint": true }
+    },
+    {
+      "name": "play_notes",
+      "description": "Play individual notes by name (C4, F#3, Bb4) or MIDI pitch (21-108) as sequence, chord, or arpeggio (WebMCP/local MCP).",
+      "annotations": { "readOnlyHint": false }
+    },
+    {
+      "name": "play_chord",
+      "description": "Play a named chord (Cmaj7, F#m7b5, C/E) or chord progression with two-hand pianistic voicing (WebMCP/local MCP).",
+      "annotations": { "readOnlyHint": false }
+    },
+    {
+      "name": "play_music",
+      "description": "Play full two-hand music via ABC notation (V:1 RH, V:2 LH), exact timed note events with pedals, or base64 MIDI (WebMCP/local MCP).",
+      "annotations": { "readOnlyHint": false }
+    },
+    {
+      "name": "play_piece",
+      "description": "Load and play a classical piece from the library by id (WebMCP/local MCP).",
+      "annotations": { "readOnlyHint": false }
+    },
+    {
+      "name": "control_playback",
+      "description": "Play, pause, restart, or seek to a timestamp in the loaded piece (WebMCP/local MCP).",
+      "annotations": { "readOnlyHint": false }
+    },
+    {
+      "name": "configure_player",
+      "description": "Configure camera angle (auto, treble, bass, touch, level, intimate, pov), speed, volume, mute, hands, or 21:9 cinema frame (WebMCP/local MCP).",
+      "annotations": { "readOnlyHint": false }
+    },
+    {
+      "name": "get_player_state",
+      "description": "Read active piece metadata, playback position, playing status, camera, speed, volume, hands, and frame mode (WebMCP/local MCP).",
+      "annotations": { "readOnlyHint": true }
+    }
+  ]
+}

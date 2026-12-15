@@ -1,0 +1,320 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "OpenPiano Public Catalog & Agent API",
+    "version": "1.0.0",
+    "summary": "Read-only catalog, composer, and WebMCP/MCP tool discovery API for OpenPiano.",
+    "description": "Query OpenPiano's 332 verified classical piano MIDI works, 25 composers, service health, and WebMCP/MCP tool metadata. Versioned via URL path (/api/v1) with a minimum 180-day deprecation window signaled by RFC 9745 Deprecation and RFC 8594 Sunset headers. Standard RateLimit headers are included on every response, and all error responses return structured JSON with error codes and resolution hints.",
+    "contact": {
+      "name": "OpenPiano",
+      "url": "https://openpiano.net/contact",
+      "email": "hello@openpiano.net"
+    },
+    "license": {
+      "name": "CC BY-SA 3.0 DE (MIDI catalog metadata)",
+      "url": "https://creativecommons.org/licenses/by-sa/3.0/de/deed.en"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://openpiano.net/api/v1",
+      "description": "OpenPiano production read API"
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "getHealth",
+        "summary": "Check OpenPiano API status and catalog counts",
+        "description": "Returns service health, version, built-in piece and composer counts, audio specification, and links to the live MCP endpoint and OpenAPI document.",
+        "parameters": [
+          {
+            "name": "capabilities",
+            "in": "query",
+            "required": false,
+            "description": "Include the supported protocol capabilities list (default true).",
+            "schema": { "type": "boolean", "default": true }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Service health metadata.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HealthResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pieces": {
+      "get": {
+        "operationId": "listPieces",
+        "summary": "Search and list classical piano pieces",
+        "description": "Search the 332 built-in classical piano MIDI works by keyword or composer with pagination.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Case- and accent-insensitive keywords matching composer or work title (e.g. 'chopin nocturne').",
+            "schema": { "type": "string", "example": "chopin nocturne" }
+          },
+          {
+            "name": "composer",
+            "in": "query",
+            "required": false,
+            "description": "Filter results to composers whose name contains this string.",
+            "schema": { "type": "string", "example": "Beethoven" }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Maximum number of pieces to return (integer between 1 and 100).",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Zero-based pagination offset.",
+            "schema": { "type": "integer", "minimum": 0, "default": 0 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated list of matching classical piano pieces.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PieceListResponse" }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query parameter such as out-of-range limit or offset.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pieces/{id}": {
+      "get": {
+        "operationId": "getPiece",
+        "summary": "Get metadata for a single classical piece",
+        "description": "Returns title, composer, duration in seconds, direct MIDI file URL, and license attribution for a single piece ID.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Three-digit catalog ID from 001 to 332 (e.g. '041' for Für Elise).",
+            "schema": { "type": "string", "example": "041" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Classical piano piece details.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Piece" }
+              }
+            }
+          },
+          "404": {
+            "description": "No piece exists for the requested catalog ID.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/composers": {
+      "get": {
+        "operationId": "listComposers",
+        "summary": "List all composers in the built-in repertoire",
+        "description": "Returns all 25 classical composers represented in OpenPiano along with piece counts and total duration in seconds.",
+        "parameters": [
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "description": "Sort order: alphabetical by 'name' (default) or descending by 'pieces' count.",
+            "schema": { "type": "string", "enum": ["name", "pieces"], "default": "name" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of composers.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ComposerListResponse" }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid sort option.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tools": {
+      "get": {
+        "operationId": "listAgentTools",
+        "summary": "List WebMCP and MCP piano performance tools",
+        "description": "Returns the catalog of eight AI agent tools supported by OpenPiano across in-browser WebMCP, local MCP, and remote Streamable HTTP MCP.",
+        "parameters": [
+          {
+            "name": "transport",
+            "in": "query",
+            "required": false,
+            "description": "Filter tools by transport mechanism ('webmcp', 'local-mcp', or 'remote-mcp').",
+            "schema": { "type": "string", "enum": ["webmcp", "local-mcp", "remote-mcp"] }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of available AI agent tools and transport endpoints.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ToolListResponse" }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid transport filter.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "HealthResponse": {
+        "type": "object",
+        "required": ["status", "service", "version", "pieces", "composers", "audio", "mcpEndpoint", "openapi"],
+        "properties": {
+          "status": { "type": "string", "example": "ok" },
+          "service": { "type": "string", "example": "openpiano" },
+          "version": { "type": "string", "example": "1.0.0" },
+          "pieces": { "type": "integer", "example": 332 },
+          "composers": { "type": "integer", "example": 25 },
+          "audio": { "type": "string" },
+          "mcpEndpoint": { "type": "string", "format": "uri" },
+          "openapi": { "type": "string", "format": "uri" }
+        }
+      },
+      "Piece": {
+        "type": "object",
+        "required": ["id", "path", "title", "composer", "seconds", "midiUrl", "author", "source", "license", "licenseUrl"],
+        "properties": {
+          "id": { "type": "string", "example": "041" },
+          "path": { "type": "string", "example": "classics/041.mid" },
+          "title": { "type": "string", "example": "Für Elise" },
+          "composer": { "type": "string", "example": "Ludwig van Beethoven" },
+          "seconds": { "type": "integer", "example": 167 },
+          "midiUrl": { "type": "string", "format": "uri" },
+          "author": { "type": "string", "example": "Bernd Krueger" },
+          "source": { "type": "string", "format": "uri" },
+          "license": { "type": "string", "example": "CC BY-SA 3.0 DE" },
+          "licenseUrl": { "type": "string", "format": "uri" }
+        }
+      },
+      "PieceListResponse": {
+        "type": "object",
+        "required": ["total", "limit", "offset", "pieces"],
+        "properties": {
+          "total": { "type": "integer" },
+          "limit": { "type": "integer" },
+          "offset": { "type": "integer" },
+          "pieces": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Piece" }
+          }
+        }
+      },
+      "ComposerSummary": {
+        "type": "object",
+        "required": ["name", "pieceCount", "totalSeconds"],
+        "properties": {
+          "name": { "type": "string", "example": "Frédéric Chopin" },
+          "pieceCount": { "type": "integer", "example": 48 },
+          "totalSeconds": { "type": "integer", "example": 10240 }
+        }
+      },
+      "ComposerListResponse": {
+        "type": "object",
+        "required": ["total", "composers"],
+        "properties": {
+          "total": { "type": "integer" },
+          "composers": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ComposerSummary" }
+          }
+        }
+      },
+      "ToolSummary": {
+        "type": "object",
+        "required": ["name", "transport", "readOnly", "description"],
+        "properties": {
+          "name": { "type": "string", "example": "play_chord" },
+          "transport": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "readOnly": { "type": "boolean" },
+          "description": { "type": "string" }
+        }
+      },
+      "ToolListResponse": {
+        "type": "object",
+        "required": ["total", "webmcpUrl", "mcpEndpoint", "tools"],
+        "properties": {
+          "total": { "type": "integer" },
+          "webmcpUrl": { "type": "string", "format": "uri" },
+          "mcpEndpoint": { "type": "string", "format": "uri" },
+          "tools": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ToolSummary" }
+          }
+        }
+      },
+      "ErrorDetail": {
+        "type": "object",
+        "required": ["code", "message", "hint", "docs", "openapi"],
+        "properties": {
+          "code": { "type": "string", "example": "PIECE_NOT_FOUND" },
+          "message": { "type": "string" },
+          "hint": { "type": "string" },
+          "docs": { "type": "string", "format": "uri" },
+          "openapi": { "type": "string", "format": "uri" }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": { "$ref": "#/components/schemas/ErrorDetail" }
+        }
+      }
+    }
+  }
+}

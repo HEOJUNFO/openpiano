@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#080909" />
+    <title>About OpenPiano — 3D Concert Piano MIDI Player</title>
+    <meta
+      name="description"
+      content="Learn how OpenPiano renders a photorealistic 3D open-front upright piano, plans realistic two-hand piano fingering, plays 48 kHz lossless Salamander Grand audio, and connects to AI agents via WebMCP and MCP."
+    />
+    <meta name="robots" content="index, follow" />
+    <meta name="is-agentic-site-type" content="app" />
+    <link rel="canonical" href="https://openpiano.net/about" />
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href="https://openpiano.net/about.md"
+      title="About OpenPiano (Markdown)"
+    />
+    <link rel="icon" type="image/svg+xml" href="/mark.svg?v=3" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="OpenPiano" />
+    <meta property="og:url" content="https://openpiano.net/about" />
+    <meta property="og:title" content="About OpenPiano — 3D Concert Piano MIDI Player" />
+    <meta
+      property="og:description"
+      content="How OpenPiano combines WebGL 2 physically inspired rendering, biomechanical fingering, 48 kHz lossless FLAC audio, and WebMCP/MCP agent tools inside your browser."
+    />
+    <meta property="og:image" content="https://openpiano.net/og-image.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://openpiano.net/og-image.jpg" />
+    <link rel="stylesheet" href="/pages.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "AboutPage",
+            "name": "About OpenPiano",
+            "url": "https://openpiano.net/about",
+            "description": "Architecture, soundbank, biomechanical fingering, 3D rendering pipeline, and classical repertoire of OpenPiano.",
+            "isPartOf": { "@id": "https://openpiano.net/#website" },
+            "mainEntity": { "@id": "https://openpiano.net/#organization" }
+          },
+          {
+            "@type": "Organization",
+            "@id": "https://openpiano.net/#organization",
+            "name": "OpenPiano",
+            "url": "https://openpiano.net/",
+            "logo": "https://openpiano.net/icon-512.png",
+            "email": "hello@openpiano.net",
+            "contactPoint": {
+              "@type": "ContactPoint",
+              "email": "hello@openpiano.net",
+              "contactType": "customer support",
+              "url": "https://openpiano.net/contact"
+            },
+            "address": {
+              "@type": "PostalAddress",
+              "addressLocality": "San Francisco",
+              "addressRegion": "CA",
+              "postalCode": "94107",
+              "addressCountry": "US"
+            },
+            "sameAs": ["https://github.com/qiao/openpiano"]
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="brand" href="/">
+          <img src="/mark.svg?v=3" alt="" width="26" height="26" />
+          <span>OpenPiano</span>
+        </a>
+        <nav class="nav" aria-label="Primary navigation">
+          <a href="/about" aria-current="page">About</a>
+          <a href="/docs">Docs &amp; MCP</a>
+          <a href="/privacy">Privacy</a>
+          <a href="/contact">Contact</a>
+          <a class="cta" href="/">Open Player</a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <p class="eyebrow">About OpenPiano</p>
+      <h1>An Open-Front Concert Upright Piano Built for the Web</h1>
+      <p class="lead">
+        OpenPiano turns any Standard MIDI File — or any live musical phrase sent by an AI agent —
+        into a tactile, studio-lit 3D performance directly in your browser. Every key dip, wooden
+        wippen, felt hammer strike, wrist arc, and finger placement responds in real time to the
+        exact audio clock.
+      </p>
+
+      <div class="grid">
+        <section class="card">
+          <h3>Real Mechanical Action</h3>
+          <p>
+            All 88 keys drive individual levers, wippens, and felt hammers inside an open-front
+            upright cabinet baked with physically based studio lighting across six calibrated camera
+            angles.
+          </p>
+        </section>
+        <section class="card">
+          <h3>Biomechanical Fingering</h3>
+          <p>
+            A dynamic-programming fingering planner assigns realistic left- and right-hand fingers
+            before driving collision-free hand, finger, and forearm inverse kinematics with smooth
+            chord-cluster wrist trajectories.
+          </p>
+        </section>
+        <section class="card">
+          <h3>48 kHz Lossless Audio</h3>
+          <p>
+            550 lossless 16-bit stereo FLAC recordings from Accurate-Salamander Grand Piano V6.3
+            span 16 velocity layers, per-key tuning, sympathetic damper release resonance, and
+            authentic pedal and key mechanics.
+          </p>
+        </section>
+      </div>
+
+      <h2>How OpenPiano Works</h2>
+      <p>
+        OpenPiano is engineered as a clean, modular TypeScript workspace running entirely inside the
+        browser with zero backend dependency for playback or video export:
+      </p>
+      <ol>
+        <li>
+          <strong>Score parsing (<code>@openpiano/score</code>):</strong> Reads Standard MIDI Files
+          (format 0 and 1), ABC notation, named chord progressions, and timed note lists into a
+          unified score model with sustain pedal spans and tempo maps.
+        </li>
+        <li>
+          <strong>Fingering optimization (<code>@openpiano/fingering</code>):</strong> Runs inside a
+          dedicated Web Worker so the main thread stays fluid. Evaluates anatomical hand spans,
+          thumb-under crossings, black-key ergonomics, and hand-crossing separation to produce a
+          playable two-hand plan.
+        </li>
+        <li>
+          <strong>Action physics &amp; hand motion (<code>@openpiano/motion</code>):</strong> Maps
+          each note strike to key-travel curves, hammer throw and escapement, smooth minimum-jerk
+          wrist splines, inter-hand clearance, and an automatic Film camera director.
+        </li>
+        <li>
+          <strong>WebGL 2 stage &amp; optical lens (<code>@openpiano/stage</code>):</strong> Renders
+          dual-quaternion skinned hands, cloth sleeves, rotated Vogel-disk soft shadows, glossy
+          key-top hand reflections, depth-of-field bokeh, halation bloom, and subtle warm studio
+          dust in a single real-time pipeline.
+        </li>
+        <li>
+          <strong>Sampled piano synthesis (<code>@openpiano/audio</code>):</strong> Schedules
+          progressively streamed lossless FLAC samples on the Web Audio clock for live playback and
+          uses identical DSP (EQ, convolution room impulse, soft limiter) for sample-accurate
+          offline rendering.
+        </li>
+        <li>
+          <strong>Agent interfaces (<code>@openpiano/agent</code> &amp; <code>@openpiano/mcp</code>):</strong>
+          Exposes eight structured musical tools over WebMCP in the browser and over stdio or
+          Streamable HTTP for external Model Context Protocol (MCP) clients.
+        </li>
+      </ol>
+
+      <h2>Built-In Classical Repertoire</h2>
+      <p>
+        OpenPiano ships with 332 verified classical piano recordings covering 25 composers — including
+        J. S. Bach, Ludwig van Beethoven, Johannes Brahms, Frédéric Chopin, Claude Debussy, Franz
+        Liszt, Wolfgang Amadeus Mozart, Sergei Rachmaninoff, Franz Schubert, Robert Schumann, and
+        Pyotr Ilyich Tchaikovsky.
+      </p>
+      <p>
+        All 332 built-in MIDI sequences come from Bernd Krueger's
+        <a href="http://www.piano-midi.de" rel="noopener">Classical Piano MIDI Page</a> under the
+        <a href="https://creativecommons.org/licenses/by-sa/3.0/de/deed.en" rel="noopener"
+          >CC BY-SA 3.0 Germany</a
+        >
+        license, and all underlying musical works are in the public domain worldwide. Full per-piece
+        attributions are recorded in <a href="/music/credits.txt">music credits</a> and
+        <a href="/stage/credits.txt">model credits</a>.
+      </p>
+
+      <h2>Local-First by Design</h2>
+      <p>
+        When you drag and drop a MIDI file onto OpenPiano or render a 4K MP4/WebM video with
+        WebCodecs, every byte stays on your machine. Nothing is uploaded, stored, or tracked on an
+        external server. Read our <a href="/privacy">Privacy Policy</a> or explore the
+        <a href="/docs">Documentation &amp; MCP Reference</a> to learn how to drive OpenPiano from
+        your own scripts and AI agents.
+      </p>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <span>OpenPiano — 3D Concert Piano MIDI Player</span>
+        <div class="footer-links">
+          <a href="/">Player</a>
+          <a href="/about">About</a>
+          <a href="/docs">Docs &amp; MCP</a>
+          <a href="/privacy">Privacy</a>
+          <a href="/contact">Contact</a>
+          <a href="/llms.txt">llms.txt</a>
+          <a href="/sitemap.xml">Sitemap</a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

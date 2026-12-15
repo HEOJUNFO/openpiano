@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#080909" />
+    <title>OpenPiano API, WebMCP &amp; MCP Documentation</title>
+    <meta
+      name="description"
+      content="Complete OpenPiano documentation: keyboard shortcuts, six camera angles, 4K video export, all eight WebMCP and MCP tools, ABC notation examples, and machine-readable endpoints."
+    />
+    <meta name="robots" content="index, follow" />
+    <meta name="is-agentic-site-type" content="app" />
+    <link rel="canonical" href="https://openpiano.net/docs" />
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href="https://openpiano.net/docs.md"
+      title="OpenPiano Documentation (Markdown)"
+    />
+    <link rel="icon" type="image/svg+xml" href="/mark.svg?v=3" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="OpenPiano" />
+    <meta property="og:url" content="https://openpiano.net/docs" />
+    <meta property="og:title" content="OpenPiano Documentation — WebMCP, MCP &amp; Player Guide" />
+    <meta
+      property="og:description"
+      content="Learn how to use OpenPiano, export 4K piano videos, and connect browser or external AI agents via WebMCP and the Model Context Protocol (MCP)."
+    />
+    <meta property="og:image" content="https://openpiano.net/og-image.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://openpiano.net/og-image.jpg" />
+    <link rel="stylesheet" href="/pages.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "OpenPiano Documentation — Player Guide, WebMCP & MCP Tools",
+        "url": "https://openpiano.net/docs",
+        "description": "Reference documentation for OpenPiano keyboard shortcuts, camera views, video export, WebMCP browser tools, and Model Context Protocol (MCP) integration.",
+        "author": { "@type": "Organization", "name": "OpenPiano", "url": "https://openpiano.net/" },
+        "publisher": {
+          "@type": "Organization",
+          "name": "OpenPiano",
+          "url": "https://openpiano.net/",
+          "logo": "https://openpiano.net/icon-512.png"
+        },
+        "inLanguage": "en"
+      }
+    </script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="brand" href="/">
+          <img src="/mark.svg?v=3" alt="" width="26" height="26" />
+          <span>OpenPiano</span>
+        </a>
+        <nav class="nav" aria-label="Primary navigation">
+          <a href="/about">About</a>
+          <a href="/docs" aria-current="page">Docs &amp; MCP</a>
+          <a href="/privacy">Privacy</a>
+          <a href="/contact">Contact</a>
+          <a class="cta" href="/">Open Player</a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <p class="eyebrow">Documentation</p>
+      <h1>OpenPiano API, WebMCP &amp; MCP Reference</h1>
+      <p class="lead">
+        Everything you need to perform MIDI files, explore 332 classical scores, export 4K videos,
+        and let AI agents compose and play live on OpenPiano over WebMCP or the Model Context
+        Protocol (MCP).
+      </p>
+
+      <h2>Keyboard Shortcuts</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Key</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>Space</code></td>
+            <td>Play or pause playback</td>
+          </tr>
+          <tr>
+            <td><code>Left</code> / <code>Right</code></td>
+            <td>Seek backward or forward by 5 seconds</td>
+          </tr>
+          <tr>
+            <td><code>Home</code></td>
+            <td>Return to the beginning of the piece</td>
+          </tr>
+          <tr>
+            <td><code>L</code></td>
+            <td>Open or close the 332-piece classical library search</td>
+          </tr>
+          <tr>
+            <td><code>C</code></td>
+            <td>Cycle camera angles (Film, Treble, Bass, Keys, Level, Overhead, First Person)</td>
+          </tr>
+          <tr>
+            <td><code>H</code></td>
+            <td>Show or hide the pianist's hands (keys and hammers continue animating)</td>
+          </tr>
+          <tr>
+            <td><code>W</code></td>
+            <td>Toggle between full-height 16:9 and cinema 21:9 letterbox frame</td>
+          </tr>
+          <tr>
+            <td><code>N</code> / <code>P</code></td>
+            <td>Next piece, or restart / previous piece</td>
+          </tr>
+          <tr>
+            <td><code>M</code></td>
+            <td>Mute or restore audio volume</td>
+          </tr>
+          <tr>
+            <td><code>F</code></td>
+            <td>Toggle full-screen presentation</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>WebMCP &amp; MCP Agent Tools</h2>
+      <p>
+        OpenPiano registers eight tools automatically in the browser through
+        <code>document.modelContext.registerTool</code> (WebMCP), exposes them to page scripts at
+        <code>window.openPiano</code>, and bridges them to external desktop/CLI agents via
+        <code>@openpiano/mcp</code> (stdio and Streamable HTTP).
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th>Tool</th>
+            <th>Purpose</th>
+            <th>Key Parameters</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>play_notes</code></td>
+            <td>Play individual notes as a melody, chord, or arpeggio</td>
+            <td>
+              <code>notes</code> (e.g. <code>["C4","E4","G4","B4"]</code> or MIDI
+              <code>21–108</code>), <code>style</code> (<code>sequence</code> |
+              <code>chord</code> | <code>arpeggio</code>), <code>duration</code>, <code>step</code>,
+              <code>sustain</code>
+            </td>
+          </tr>
+          <tr>
+            <td><code>play_chord</code></td>
+            <td>Play a named chord or chord progression with two-hand voicing</td>
+            <td>
+              <code>chord</code> or <code>chords</code> (e.g.
+              <code>["Dm7","G7","Cmaj7"]</code>), <code>style</code> (<code>block</code> |
+              <code>arpeggio</code> | <code>broken</code>), <code>octave</code>,
+              <code>inversion</code>, <code>bass</code>, <code>duration</code>, <code>sustain</code>
+            </td>
+          </tr>
+          <tr>
+            <td><code>play_music</code></td>
+            <td>Perform a complete two-hand piece from ABC notation, timed notes, or MIDI</td>
+            <td>
+              <code>abc</code> (preferred for LLMs — <code>V:1</code> right hand,
+              <code>V:2</code> left hand), <code>notes</code> + <code>pedals</code>, or
+              <code>midi_base64</code>, <code>title</code>, <code>autoplay</code>
+            </td>
+          </tr>
+          <tr>
+            <td><code>find_pieces</code></td>
+            <td>Search the 332-piece classical library by composer or title</td>
+            <td><code>query</code>, <code>limit</code></td>
+          </tr>
+          <tr>
+            <td><code>play_piece</code></td>
+            <td>Load and play a specific work from the classical library</td>
+            <td><code>id</code> (returned by <code>find_pieces</code>), <code>autoplay</code></td>
+          </tr>
+          <tr>
+            <td><code>control_playback</code></td>
+            <td>Start, pause, restart, or seek playback</td>
+            <td>
+              <code>action</code> (<code>play</code> | <code>pause</code> | <code>restart</code> |
+              <code>seek</code>), <code>seconds</code>
+            </td>
+          </tr>
+          <tr>
+            <td><code>configure_player</code></td>
+            <td>Change camera angle, speed, volume, mute, hands visibility, or 21:9 frame</td>
+            <td>
+              <code>camera</code> (<code>auto</code> | <code>treble</code> | <code>bass</code> |
+              <code>touch</code> | <code>level</code> | <code>intimate</code> | <code>pov</code>),
+              <code>speed</code> (<code>0.25–2</code>), <code>volume</code>, <code>hands</code>,
+              <code>cinema</code>
+            </td>
+          </tr>
+          <tr>
+            <td><code>get_player_state</code></td>
+            <td>Inspect active score metadata, playback time, and player settings</td>
+            <td>None</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>Quick Browser Example (WebMCP / Page Script)</h3>
+      <pre><code>// Play a jazz turnaround arpeggio with two-hand voicing
+await window.openPiano.callTool('play_chord', {
+  chords: ['Dm9', 'G13', 'Cmaj9'],
+  style: 'arpeggio',
+})
+
+// Perform a custom two-hand piece written in ABC notation
+await window.openPiano.callTool('play_music', {
+  title: 'Evening Prelude',
+  abc: `X:1
+T:Evening Prelude
+M:3/4
+L:1/8
+Q:1/4=92
+K:C
+V:1 clef=treble
+E2 G2 c2 | B4 A2 | G2 e2 d2 | c6 |
+V:2 clef=bass
+C,4 G,2 | F,4 C2 | G,4 B,2 | C,6 |`
+})</code></pre>
+
+      <h3>Connect an External MCP Client</h3>
+      <p>
+        Run OpenPiano's local MCP server over stdio (for Claude Code, Claude Desktop, Cursor, or
+        Antigravity) or over Streamable HTTP at <code>http://127.0.0.1:4177/mcp</code>. To link the
+        hosted web app at <code>https://openpiano.net</code> to your local MCP server, append
+        <code>?mcp=1</code> to the URL.
+      </p>
+      <pre><code>{
+  "mcpServers": {
+    "openpiano": {
+      "command": "pnpm",
+      "args": ["--dir", "/path/to/openpiano", "--silent", "mcp"]
+    }
+  }
+}</code></pre>
+
+      <h2>Local 4K Video Export</h2>
+      <p>
+        Select <strong>Export video</strong> in the top bar to render offline 48 kHz stereo audio
+        and multi-exposure motion-blurred 3D frames using browser WebCodecs. Exports automatically
+        select H.264 + AAC in MP4 when supported, falling back to VP9 + Opus in WebM, at 720p,
+        1080p, or 4K resolution and 24, 30, or 60 fps.
+      </p>
+
+      <h2>Public REST API &amp; Remote Streamable HTTP MCP</h2>
+      <p>
+        OpenPiano exposes a public read-only JSON API described by our
+        <a href="/openapi.json">OpenAPI 3.1 specification</a> and a live remote Streamable HTTP MCP
+        server at <code>https://openpiano.net/mcp</code>:
+      </p>
+      <ul>
+        <li>
+          <code>GET /api/v1/pieces?q=chopin&amp;limit=10</code> — Search all 332 built-in classical
+          piano MIDI works with pagination and license metadata.
+        </li>
+        <li>
+          <code>GET /api/v1/pieces/{id}</code> — Retrieve full metadata and direct MIDI URL for one
+          work (e.g. <code>/api/v1/pieces/041</code> for Für Elise).
+        </li>
+        <li><code>GET /api/v1/composers</code> — List all 25 composers with piece counts.</li>
+        <li><code>GET /api/v1/tools</code> — Inspect all eight WebMCP and MCP tools.</li>
+        <li><code>GET /api/v1/health</code> — Service health, catalog counts, and audio specs.</li>
+        <li>
+          <code>POST /mcp</code> — Remote Streamable HTTP MCP JSON-RPC 2.0 endpoint
+          (<code>initialize</code>, <code>tools/list</code>, <code>tools/call</code>,
+          <code>resources/list</code>, <code>prompts/list</code>).
+        </li>
+      </ul>
+
+      <h3>API Versioning, Rate Limits &amp; Deprecation Policy</h3>
+      <p>
+        The REST API is explicitly versioned in the URL path (<code>/api/v1</code>) and returns
+        <code>API-Version</code> and RFC <code>RateLimit-Policy</code>,
+        <code>RateLimit-Limit</code>, <code>RateLimit-Remaining</code>, and
+        <code>RateLimit-Reset</code> headers (default 120 requests per 60-second window) on every
+        response. Breaking changes are released only under a new major path version (e.g.
+        <code>/api/v2</code>); deprecated versions remain operational for at least 180 days with
+        RFC 9745 <code>Deprecation</code> and RFC 8594 <code>Sunset</code> headers announcing the
+        retirement date.
+      </p>
+
+      <h2>Machine-Readable &amp; Agent Discovery Endpoints</h2>
+      <ul>
+        <li><a href="/openapi.json">/openapi.json</a> — OpenAPI 3.1 specification</li>
+        <li><a href="/mcp">/mcp</a> — Remote Streamable HTTP MCP server</li>
+        <li><a href="/.well-known/mcp.json">/.well-known/mcp.json</a> — Standard MCP manifest</li>
+        <li>
+          <a href="/.well-known/mcp/server-card.json">/.well-known/mcp/server-card.json</a> — MCP
+          Server Card with full tool definitions
+        </li>
+        <li>
+          <a href="/.well-known/agent-card.json">/.well-known/agent-card.json</a> — A2A Agent Card
+        </li>
+        <li>
+          <a href="/.well-known/api-catalog">/.well-known/api-catalog</a> — RFC 9727 API catalog
+        </li>
+        <li><a href="/llms.txt">/llms.txt</a> — Concise guide and agent usage rules</li>
+        <li><a href="/llms-full.txt">/llms-full.txt</a> — Full technical reference and schemas</li>
+        <li>
+          <a href="/index.md">/index.md</a> &amp; <a href="/docs.md">/docs.md</a> — Direct Markdown
+          equivalents (also served via <code>Accept: text/markdown</code> content negotiation)
+        </li>
+      </ul>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <span>OpenPiano — 3D Concert Piano MIDI Player</span>
+        <div class="footer-links">
+          <a href="/">Player</a>
+          <a href="/about">About</a>
+          <a href="/docs">Docs &amp; MCP</a>
+          <a href="/privacy">Privacy</a>
+          <a href="/contact">Contact</a>
+          <a href="/llms.txt">llms.txt</a>
+          <a href="/sitemap.xml">Sitemap</a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

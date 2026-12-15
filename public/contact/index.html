@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#080909" />
+    <title>Contact &amp; Attribution — OpenPiano</title>
+    <meta
+      name="description"
+      content="Contact OpenPiano for support, bug reports, licensing inquiries, or WebMCP and MCP integration questions."
+    />
+    <meta name="robots" content="index, follow" />
+    <meta name="is-agentic-site-type" content="app" />
+    <link rel="canonical" href="https://openpiano.net/contact" />
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href="https://openpiano.net/contact.md"
+      title="Contact OpenPiano (Markdown)"
+    />
+    <link rel="icon" type="image/svg+xml" href="/mark.svg?v=3" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="OpenPiano" />
+    <meta property="og:url" content="https://openpiano.net/contact" />
+    <meta property="og:title" content="Contact OpenPiano" />
+    <meta
+      property="og:description"
+      content="Reach the OpenPiano team for product feedback, MIDI or audio attribution questions, and AI agent integration help."
+    />
+    <meta property="og:image" content="https://openpiano.net/og-image.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://openpiano.net/og-image.jpg" />
+    <link rel="stylesheet" href="/pages.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "ContactPage",
+        "name": "Contact OpenPiano",
+        "url": "https://openpiano.net/contact",
+        "mainEntity": {
+          "@type": "Organization",
+          "name": "OpenPiano",
+          "url": "https://openpiano.net/",
+          "email": "hello@openpiano.net",
+          "contactPoint": {
+            "@type": "ContactPoint",
+            "email": "hello@openpiano.net",
+            "contactType": "customer support",
+            "availableLanguage": ["English"]
+          },
+          "address": {
+            "@type": "PostalAddress",
+            "addressLocality": "San Francisco",
+            "addressRegion": "CA",
+            "postalCode": "94107",
+            "addressCountry": "US"
+          }
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="brand" href="/">
+          <img src="/mark.svg?v=3" alt="" width="26" height="26" />
+          <span>OpenPiano</span>
+        </a>
+        <nav class="nav" aria-label="Primary navigation">
+          <a href="/about">About</a>
+          <a href="/docs">Docs &amp; MCP</a>
+          <a href="/privacy">Privacy</a>
+          <a href="/contact" aria-current="page">Contact</a>
+          <a class="cta" href="/">Open Player</a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <p class="eyebrow">Contact</p>
+      <h1>Get in Touch with OpenPiano</h1>
+      <p class="lead">
+        Have feedback on piano fingering, a rendering issue on your GPU, a question about WebMCP or
+        MCP integration, or a licensing inquiry? We read every message.
+      </p>
+
+      <div class="grid">
+        <section class="card">
+          <h3>General &amp; Technical Support</h3>
+          <p>
+            Email <a href="mailto:hello@openpiano.net">hello@openpiano.net</a> with a description of
+            your browser, GPU, or MIDI file question. We aim to reply within two business days.
+          </p>
+        </section>
+        <section class="card">
+          <h3>Licensing &amp; Attribution</h3>
+          <p>
+            Questions regarding the Accurate-Salamander Grand Piano soundbank, classical MIDI
+            credits, or open-source third-party notices can also be sent to
+            <a href="mailto:hello@openpiano.net">hello@openpiano.net</a>.
+          </p>
+        </section>
+        <section class="card">
+          <h3>Location</h3>
+          <p>
+            OpenPiano Project<br />
+            San Francisco, CA 94107<br />
+            United States
+          </p>
+        </section>
+      </div>
+
+      <h2>Reporting a Bug or Fingering Edge Case</h2>
+      <p>
+        Because OpenPiano runs 100% locally in WebGL 2 and Web Audio, sharing a few quick details
+        helps us reproduce issues immediately:
+      </p>
+      <ul>
+        <li>Your browser version and operating system (for example, Chrome on macOS or Windows).</li>
+        <li>
+          The piece title or timestamp where you noticed an audio glitch, visual artifact, or
+          awkward fingering choice.
+        </li>
+        <li>
+          If you are integrating an AI agent, whether you connected through in-browser WebMCP
+          (<code>document.modelContext</code>) or the external <code>@openpiano/mcp</code> server.
+        </li>
+      </ul>
+
+      <h2>Credits &amp; Licenses</h2>
+      <p>
+        Full attribution notices for our 48 kHz piano samples, 332 classical MIDI sequences, 3D hand
+        base mesh, and web fonts are published directly on this site:
+      </p>
+      <ul>
+        <li><a href="/music/credits.txt">Music &amp; Soundbank Credits</a></li>
+        <li><a href="/stage/credits.txt">3D Model &amp; Hand Mesh Credits</a></li>
+        <li><a href="/licenses/salamander-grand.txt">Accurate-Salamander Grand Piano License</a></li>
+        <li><a href="/licenses/piano-midi.txt">Classical Piano MIDI Page License</a></li>
+      </ul>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <span>OpenPiano — 3D Concert Piano MIDI Player</span>
+        <div class="footer-links">
+          <a href="/">Player</a>
+          <a href="/about">About</a>
+          <a href="/docs">Docs &amp; MCP</a>
+          <a href="/privacy">Privacy</a>
+          <a href="/contact">Contact</a>
+          <a href="/llms.txt">llms.txt</a>
+          <a href="/sitemap.xml">Sitemap</a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

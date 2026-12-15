@@ -1,0 +1,109 @@
+# OpenPiano — Complete Technical & AI Agent Reference
+
+> Canonical URL: https://openpiano.net/
+> Documentation: https://openpiano.net/docs
+> Contact: hello@openpiano.net
+> Updated: 2026-12-15
+
+## Overview
+
+OpenPiano is a free, local-first 3D concert piano MIDI player running inside modern browsers (WebGL 2 + Web Audio API; optional WebCodecs for local MP4/WebM export). It renders an open-front upright piano with 88 animated keys, levers, wippens, felt hammers, and two biomechanically rigged hands driven by a dynamic-programming fingering solver and collision-free inverse kinematics.
+
+Audio is synthesized from 550 lossless 48 kHz 16-bit stereo FLAC samples from Accurate-Salamander Grand Piano V6.3 (CC BY 3.0), spanning 16 velocity layers, per-key tuning, 3-layer sympathetic damper release resonances, and authentic key and pedal mechanics. 332 classical piano works across 25 composers are built in (CC BY-SA 3.0 Germany).
+
+## When to Use OpenPiano
+
+Use OpenPiano when a user wants to:
+1. Hear and watch live piano notes, chords, chord progressions, or full two-hand compositions (`play_notes`, `play_chord`, `play_music`).
+2. Browse and perform classical piano works from the 332-piece library (`find_pieces`, `play_piece`).
+3. Visualize realistic piano fingering, hand posture, and upright hammer action from six camera angles (`configure_player`).
+4. Control live playback or inspect player state (`control_playback`, `get_player_state`).
+
+## Connection Methods
+
+### 1. In-Browser WebMCP (Recommended for Browser Agents)
+OpenPiano automatically registers all eight tools via `document.modelContext.registerTool` (with fallback to `navigator.modelContext`) and mirrors them at `window.openPiano.callTool(name, args)` and `window.openPiano.listTools()`.
+
+### 2. External MCP Server (`@openpiano/mcp`)
+- **Stdio transport:** `pnpm --dir /path/to/openpiano --silent mcp`
+- **Streamable HTTP transport:** `pnpm mcp:http` -> `http://127.0.0.1:4177/mcp`
+- **Browser bridge:** Loopback WebSocket at `ws://127.0.0.1:4177/ws`. Open `https://openpiano.net/?mcp=1` to pair the hosted web app with your local MCP server (tabs on `localhost` / `127.0.0.1` auto-connect unless `?mcp=off` is set).
+- **MCP Resources:** `openpiano://state`, `openpiano://library`, `openpiano://guide/composing`
+- **MCP Prompts:** `play-chord-progression`, `compose-piano-piece`
+
+## Complete Tool Reference
+
+### `play_notes`
+Play individual notes as a melody (`sequence`), simultaneous `chord`, or rolled `arpeggio`.
+- `notes` (`string[]`, required): Note names (`"C4"`, `"F#3"`, `"Bb4"`) or MIDI pitches (`"21"`–`"108"`).
+- `style` (`"sequence" | "chord" | "arpeggio"`, default `"sequence"`).
+- `duration` (`number`): Hold duration in seconds.
+- `step` (`number`): Interval in seconds between note onsets.
+- `velocity` (`number`): Loudness `0–1` (or MIDI `1–127`), default `0.72`.
+- `sustain` (`boolean`): Hold sustain pedal (default `true` for `arpeggio`).
+- `hand` (`"left" | "right"`): Optional explicit hand assignment.
+- `title` (`string`): Display title.
+- `autoplay` (`boolean`, default `true`).
+
+### `play_chord`
+Play a named chord (`"Cmaj7"`, `"F#m7b5"`, `"C/E"`, `"G7b9"`) or progression (`["Dm7", "G7", "Cmaj7"]`) with two-hand pianistic voicing and clean re-pedaling.
+- `chord` (`string`): Single symbol or pipe-separated progression `"Dm7 | G7 | Cmaj7"`.
+- `chords` (`string[]`): Array of chord symbols.
+- `style` (`"block" | "arpeggio" | "broken"`, default `"block"`).
+- `octave` (`integer`, `2–6`, default `4`).
+- `inversion` (`integer`, `0–3`, default `0`).
+- `bass` (`boolean`, default `true`): Include left-hand bass root or slash bass.
+- `duration` (`number`): Seconds per chord.
+- `velocity` (`number`): `0–1` or `1–127`.
+- `sustain` (`boolean`, default `true`).
+- `title` (`string`), `autoplay` (`boolean`, default `true`).
+
+### `play_music`
+Play full two-hand music in ONE of three formats:
+- `abc` (`string`, recommended for LLMs): ABC 2.1 notation with `M:`, `L:`, `Q:1/4=96`, `K:`, `V:1` (right hand), and `V:2 clef=bass` (left hand). Supports keys/modes, accidentals, chords `[CEG]`, ties, tuplets, grace notes, dynamics, repeats with endings, and tempo changes.
+- `notes` (`Array<{ pitch: number | string, time: number, duration: number, velocity?: number, hand?: "left" | "right" }>`): Exact timed note events (up to 20,000 notes) with optional `pedals` (`Array<{ time: number, duration: number }>`), `unit` (`"seconds" | "beats"`), and `tempo` (`10–400`).
+- `midi_base64` (`string`): Base64-encoded Standard MIDI File.
+- `title` (`string`), `autoplay` (`boolean`, default `true`).
+
+### `find_pieces` (read-only)
+Search the 332-piece built-in classical piano library.
+- `query` (`string`): Composer or title keywords (accent- and case-insensitive).
+- `limit` (`integer`, default `8`).
+Returns `{ ok, total, pieces: [{ id, title, composer, seconds }] }`.
+
+### `play_piece`
+Load and play a piece from the classical library.
+- `id` (`string`, required): Piece `id` returned by `find_pieces`.
+- `autoplay` (`boolean`, default `true`).
+
+### `control_playback`
+Control playback transport.
+- `action` (`"play" | "pause" | "restart" | "seek"`, required).
+- `seconds` (`number`): Target timestamp when `action === "seek"`.
+
+### `configure_player`
+Adjust camera, playback speed, audio volume, hand visibility, or widescreen framing.
+- `camera`: `"auto"` (Film) | `"treble"` | `"bass"` | `"touch"` (Keys) | `"level"` (Action) | `"intimate"` (Overhead) | `"pov"` (First Person).
+- `speed`: `0.25` to `2.0`.
+- `volume`: `0` to `1`.
+- `muted`: `boolean`.
+- `hands`: `boolean`.
+- `cinema`: `boolean` (21:9 letterbox frame).
+
+### `get_player_state` (read-only)
+Returns `{ ok, title, composer, duration_seconds, position_seconds, playing, notes, camera, speed, volume, hands, cinema }`.
+
+## Response Contract & Audio Autoplay Note
+
+Every tool returns JSON with `ok: boolean`. If `ok` is `false`, `error` explains how to correct the input. `play_music` also returns `warnings` (such as mismatched bar lengths or unsynchronized voices) so agents can self-correct. If the browser withholds Web Audio before a user click, the tool succeeds with `playing: false` and a `sound` notice prompting the user to click Play.
+
+## Machine-Readable Endpoints
+
+- `https://openpiano.net/llms.txt`
+- `https://openpiano.net/llms-full.txt`
+- `https://openpiano.net/.well-known/mcp/server-card.json`
+- `https://openpiano.net/.well-known/agent-card.json`
+- `https://openpiano.net/.well-known/api-catalog`
+- `https://openpiano.net/sitemap.xml`
+- `https://openpiano.net/robots.txt`
+- Content negotiation: send `Accept: text/markdown` to `/`, `/about`, `/docs`, `/contact`, `/privacy`, or any unknown path (returns HTTP 404 Markdown).

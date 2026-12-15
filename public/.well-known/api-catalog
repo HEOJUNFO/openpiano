@@ -1,0 +1,54 @@
+{
+  "linkset": [
+    {
+      "anchor": "https://openpiano.net/api/v1",
+      "service-desc": [
+        {
+          "href": "https://openpiano.net/openapi.json",
+          "type": "application/openapi+json"
+        }
+      ],
+      "service-doc": [
+        {
+          "href": "https://openpiano.net/docs",
+          "type": "text/html"
+        },
+        {
+          "href": "https://openpiano.net/docs.md",
+          "type": "text/markdown"
+        }
+      ],
+      "status": [
+        {
+          "href": "https://openpiano.net/api/v1/health",
+          "type": "application/json"
+        }
+      ]
+    },
+    {
+      "anchor": "https://openpiano.net/mcp",
+      "service-desc": [
+        {
+          "href": "https://openpiano.net/.well-known/mcp.json",
+          "type": "application/json"
+        },
+        {
+          "href": "https://openpiano.net/.well-known/mcp/server-card.json",
+          "type": "application/json"
+        }
+      ],
+      "service-meta": [
+        {
+          "href": "https://openpiano.net/.well-known/agent-card.json",
+          "type": "application/json"
+        }
+      ],
+      "describedby": [
+        {
+          "href": "https://openpiano.net/llms.txt",
+          "type": "text/markdown"
+        }
+      ]
+    }
+  ]
+}
