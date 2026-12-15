@@ -89,6 +89,38 @@ export interface VoicedChord {
   names: string[]
 }
 
+// Ordered most-specific first; 6/9 precedes other rules (slash bass is already stripped).
+const BASE_CHORDS: readonly (readonly [RegExp, readonly number[]])[] = [
+  [/^(?:m|min|-)(?:6\/9|69)/, [0, 3, 7, 9, 14]],
+  [/^(?:[Mm]aj|M)?(?:6\/9|69)/, [0, 4, 7, 9, 14]],
+  [/^(?:m|min|-)(?:[Mm]aj|M)13/, [0, 3, 11, 14, 21]],
+  [/^(?:m|min|-)(?:[Mm]aj|M)9/, [0, 3, 7, 11, 14]],
+  [/^(?:m|min|-)(?:[Mm]aj|M)7/, [0, 3, 7, 11]],
+  [/^(?:[Mm]aj|M)13/, [0, 4, 11, 14, 21]],
+  [/^(?:[Mm]aj|M)11/, [0, 4, 11, 14, 17]],
+  [/^(?:[Mm]aj|M)9/, [0, 4, 7, 11, 14]],
+  [/^(?:[Mm]aj|M)7/, [0, 4, 7, 11]],
+  [/^(?:m|min|-)13/, [0, 3, 10, 14, 21]],
+  [/^(?:m|min|-)11/, [0, 3, 10, 14, 17]],
+  [/^(?:m|min|-)9/, [0, 3, 7, 10, 14]],
+  [/^(?:m|min|-)7/, [0, 3, 7, 10]],
+  [/^(?:m|min|-)6/, [0, 3, 7, 9]],
+  [/^dim7/, [0, 3, 6, 9]],
+  [/^dim/, [0, 3, 6]],
+  [/^(?:aug|\+)(?:[Mm]aj|M)7/, [0, 4, 8, 11]],
+  [/^(?:aug|\+)7/, [0, 4, 8, 10]],
+  [/^(?:aug|\+)/, [0, 4, 8]],
+  [/^13/, [0, 4, 10, 14, 21]],
+  [/^11/, [0, 5, 7, 10, 14]],
+  [/^9/, [0, 4, 7, 10, 14]],
+  [/^7alt/, [0, 4, 8, 10, 13]],
+  [/^7/, [0, 4, 7, 10]],
+  [/^6/, [0, 4, 7, 9]],
+  [/^5/, [0, 7]],
+  [/^(?:m|min|-)/, [0, 3, 7]],
+  [/^(?:[Mm]aj|M)/, [0, 4, 7]],
+]
+
 function parseChordIntervals(rawSpec: string, originalSymbol: string): number[] {
   // Normalize unicode symbols and strip optional parentheses around alterations.
   let rest = rawSpec
@@ -101,7 +133,7 @@ function parseChordIntervals(rawSpec: string, originalSymbol: string): number[] 
     .replace(/[()]/g, '')
 
   // Base quality + primary extension.
-  let intervals: number[]
+  let intervals: readonly number[] = [0, 4, 7]
   const take = (re: RegExp): string | undefined => {
     const m = re.exec(rest)
     if (!m) return undefined
@@ -109,65 +141,11 @@ function parseChordIntervals(rawSpec: string, originalSymbol: string): number[] 
     return m[0]
   }
 
-  // Handle 6/9 first since "/" also denotes slash bass (which has already been stripped).
-  if (take(/^(?:m|min|-)(?:6\/9|69)/)) {
-    intervals = [0, 3, 7, 9, 14]
-  } else if (take(/^(?:[Mm]aj|M)?(?:6\/9|69)/)) {
-    intervals = [0, 4, 7, 9, 14]
-  } else if (take(/^(?:m|min|-)(?:[Mm]aj|M)13/)) {
-    intervals = [0, 3, 11, 14, 21]
-  } else if (take(/^(?:m|min|-)(?:[Mm]aj|M)9/)) {
-    intervals = [0, 3, 7, 11, 14]
-  } else if (take(/^(?:m|min|-)(?:[Mm]aj|M)7/)) {
-    intervals = [0, 3, 7, 11]
-  } else if (take(/^(?:[Mm]aj|M)13/)) {
-    intervals = [0, 4, 11, 14, 21]
-  } else if (take(/^(?:[Mm]aj|M)11/)) {
-    intervals = [0, 4, 11, 14, 17]
-  } else if (take(/^(?:[Mm]aj|M)9/)) {
-    intervals = [0, 4, 7, 11, 14]
-  } else if (take(/^(?:[Mm]aj|M)7/)) {
-    intervals = [0, 4, 7, 11]
-  } else if (take(/^(?:m|min|-)13/)) {
-    intervals = [0, 3, 10, 14, 21]
-  } else if (take(/^(?:m|min|-)11/)) {
-    intervals = [0, 3, 10, 14, 17]
-  } else if (take(/^(?:m|min|-)9/)) {
-    intervals = [0, 3, 7, 10, 14]
-  } else if (take(/^(?:m|min|-)7/)) {
-    intervals = [0, 3, 7, 10]
-  } else if (take(/^(?:m|min|-)6/)) {
-    intervals = [0, 3, 7, 9]
-  } else if (take(/^dim7/)) {
-    intervals = [0, 3, 6, 9]
-  } else if (take(/^dim/)) {
-    intervals = [0, 3, 6]
-  } else if (take(/^(?:aug|\+)(?:[Mm]aj|M)7/)) {
-    intervals = [0, 4, 8, 11]
-  } else if (take(/^(?:aug|\+)7/)) {
-    intervals = [0, 4, 8, 10]
-  } else if (take(/^(?:aug|\+)/)) {
-    intervals = [0, 4, 8]
-  } else if (take(/^13/)) {
-    intervals = [0, 4, 10, 14, 21]
-  } else if (take(/^11/)) {
-    intervals = [0, 5, 7, 10, 14]
-  } else if (take(/^9/)) {
-    intervals = [0, 4, 7, 10, 14]
-  } else if (take(/^7alt/)) {
-    intervals = [0, 4, 8, 10, 13]
-  } else if (take(/^7/)) {
-    intervals = [0, 4, 7, 10]
-  } else if (take(/^6/)) {
-    intervals = [0, 4, 7, 9]
-  } else if (take(/^5/)) {
-    intervals = [0, 7]
-  } else if (take(/^(?:m|min|-)/)) {
-    intervals = [0, 3, 7]
-  } else if (take(/^(?:[Mm]aj|M)/)) {
-    intervals = [0, 4, 7]
-  } else {
-    intervals = [0, 4, 7]
+  for (const [pattern, formula] of BASE_CHORDS) {
+    if (take(pattern)) {
+      intervals = formula
+      break
+    }
   }
 
   const set = new Set(intervals)

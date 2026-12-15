@@ -72,3 +72,24 @@ test('A tune in ABC notation becomes a MIDI file with one track for each hand', 
   assert.ok(score.notes.filter((n) => n.track === 2).every((n) => n.pitch < 64))
   assert.ok(Math.abs(score.duration - (4 + 1.5)) < 0.01)
 })
+
+test('Unsorted adjacent pedals release before re-depressing on the same tick', () => {
+  const score = read(
+    writeMidi({
+      title: 'Pedals',
+      tones: [
+        { pitch: 60, time: 0, duration: 0.9, velocity: 0.7 },
+        { pitch: 64, time: 1, duration: 0.9, velocity: 0.7 },
+      ],
+      pedals: [
+        { time: 1, duration: 1 },
+        { time: 0, duration: 1 },
+      ],
+    }),
+  )
+  assert.equal(score.pedals.length, 2)
+  assert.ok(Math.abs(score.pedals[0].time - 0) < 0.002)
+  assert.ok(Math.abs(score.pedals[0].duration - 1) < 0.002)
+  assert.ok(Math.abs(score.pedals[1].time - 1) < 0.002)
+  assert.ok(Math.abs(score.pedals[1].duration - 1) < 0.002)
+})

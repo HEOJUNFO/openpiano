@@ -72,7 +72,7 @@ export function writeMidi(sketch: Sketch): Uint8Array {
       )
       const rawVel = Number.isFinite(tone.velocity) ? Math.round(tone.velocity * 127) : 84
       const velocity = Math.min(127, Math.max(1, rawVel))
-      events.push({ tick: on, order: 2, bytes: [144, pitch, velocity] })
+      events.push({ tick: on, order: 3, bytes: [144, pitch, velocity] })
       events.push({ tick: off, order: 0, bytes: [128, pitch, 0] })
     }
     if (index === 0) {
@@ -86,7 +86,8 @@ export function writeMidi(sketch: Sketch): Uint8Array {
           continue
         }
         const down = Math.min(MAX_VLQ - 1, Math.round(pedal.time * 1000))
-        events.push({ tick: down, order: 1, bytes: [176, 64, 127] })
+        // Order on identical ticks: Note-Off (0), Pedal-Up (1), Pedal-Down (2), Note-On (3).
+        events.push({ tick: down, order: 2, bytes: [176, 64, 127] })
         events.push({
           tick: Math.min(
             MAX_VLQ,

@@ -52,6 +52,16 @@ export function firstPiece(chance = Math.random()): Piece {
 
 export const pieceUrl = (piece: Piece) => music + piece.path
 
+/** Short numeric ID of a built-in classical piece (e.g. `"041"` from `"classics/041.mid"`). */
+export const pieceId = (piece: Pick<Piece, 'path'>) => piece.path.replace(/^classics\/|\.mid$/g, '')
+
+/** Look up a piece by either full path (`"classics/041.mid"`) or short ID (`"041"`). */
+export function findPiece(catalogue: readonly Piece[], idOrPath: string): Piece | undefined {
+  const key = idOrPath.trim()
+  if (!key) return undefined
+  return catalogue.find((p) => p.path === key || p.path === `classics/${key}.mid`)
+}
+
 /** Remove accents and punctuation so that "albeniz op 165" finds "Albéniz, Op. 165". */
 export const normalizeSearchText = (text: string): string =>
   text

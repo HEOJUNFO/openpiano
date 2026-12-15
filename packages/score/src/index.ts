@@ -22,8 +22,10 @@ export type {
   VoicedChord,
 } from './theory'
 export {
+  findPiece,
   firstPiece,
   normalizeSearchText,
+  pieceId,
   pieces,
   pieceUrl,
   popular,

@@ -1,4 +1,4 @@
-/** Run with node --import tsx tests/music/make-demo.ts. */
+/** Run with node --import tsx packages/score/tests/make-demo.ts. */
 import { writeFileSync } from 'node:fs'
 
 const ppq = 960
