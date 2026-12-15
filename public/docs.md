@@ -12,18 +12,18 @@ Complete guide to the OpenPiano player, keyboard shortcuts, local 4K video expor
 
 ## Keyboard Shortcuts
 
-| Key              | Action                                                                        |
-| ---------------- | ----------------------------------------------------------------------------- |
-| `Space`          | Play or pause                                                                 |
-| `Left` / `Right` | Seek backward or forward 5 seconds                                            |
-| `Home`           | Return to the start of the piece                                              |
-| `L`              | Open or close the 332-piece library search                                    |
-| `C`              | Cycle camera angles (Film, Treble, Bass, Keys, Level, Overhead, First Person) |
-| `H`              | Show or hide hands (keys and hammers remain animated)                         |
-| `W`              | Toggle 16:9 full height and 21:9 cinema frame                                 |
-| `N` / `P`        | Next piece, or restart / previous piece                                       |
-| `M`              | Mute or restore audio                                                         |
-| `F`              | Toggle full screen                                                            |
+| Key              | Action                                                                              |
+| ---------------- | ----------------------------------------------------------------------------------- |
+| `Space`          | Play or pause                                                                       |
+| `Left` / `Right` | Seek backward or forward 5 seconds                                                  |
+| `Home`           | Return to the start of the piece                                                    |
+| `L`              | Open or close the 332-piece library search                                          |
+| `C`              | Cycle camera angles (Film, Treble, Bass, Key level, Action, Overhead, First person) |
+| `H`              | Show or hide hands (keys and hammers remain animated)                               |
+| `W`              | Toggle 16:9 full height and 21:9 cinema frame                                       |
+| `N` / `P`        | Next piece, or restart / previous piece                                             |
+| `M`              | Mute or restore audio                                                               |
+| `F`              | Toggle full screen                                                                  |
 
 ## WebMCP & MCP Tools
 
@@ -74,22 +74,22 @@ Adjust `camera` (`"auto"` | `"treble"` | `"bass"` | `"touch"` | `"level"` | `"in
 
 Returns active piece title, composer, duration, playback position, playing status, note count, camera, speed, volume, hands visibility, and cinema frame state.
 
-## Connecting an External MCP Client
+## Connecting an External MCP Client (CLI)
 
-Add `@openpiano/mcp` to Claude Code, Claude Desktop, Cursor, or Antigravity:
+Add the published [`openpiano`](https://www.npmjs.com/package/openpiano) npm package to Claude Code, Claude Desktop, Cursor, or Antigravity:
 
 ```json
 {
   "mcpServers": {
     "openpiano": {
-      "command": "pnpm",
-      "args": ["--dir", "/path/to/openpiano", "--silent", "mcp"]
+      "command": "npx",
+      "args": ["-y", "openpiano"]
     }
   }
 }
 ```
 
-Or run the Streamable HTTP endpoint at `http://127.0.0.1:4177/mcp` via `pnpm mcp:http`. Append `?mcp=1` to `https://openpiano.net/?mcp=1` to bridge the hosted browser tab to your local MCP server.
+Or start the Streamable HTTP endpoint at `http://127.0.0.1:4177/mcp` via `npx -y openpiano mcp --http`, search pieces with `npx -y openpiano pieces chopin`, or open `https://openpiano.net/?mcp=1` (`npx -y openpiano open`) to bridge the hosted browser tab to your local MCP server.
 
 ## Local 4K Video Export
 

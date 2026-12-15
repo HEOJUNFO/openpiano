@@ -1,0 +1,45 @@
+{
+  "name": "openpiano",
+  "version": "1.0.0",
+  "description": "Official CLI and Model Context Protocol (MCP) server for OpenPiano, the 3D concert piano MIDI player.",
+  "license": "MIT",
+  "type": "module",
+  "homepage": "https://openpiano.net",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qiao/openpiano.git",
+    "directory": "packages/cli"
+  },
+  "bugs": {
+    "url": "https://github.com/qiao/openpiano/issues"
+  },
+  "keywords": [
+    "openpiano",
+    "piano",
+    "midi",
+    "mcp",
+    "webmcp",
+    "music",
+    "cli",
+    "ai-agent"
+  ],
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "bin": {
+    "openpiano": "dist/cli.js"
+  },
+  "files": [
+    "dist/cli.js",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "prepublishOnly": "node build.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "ws": "^8.23.2"
+  }
+}

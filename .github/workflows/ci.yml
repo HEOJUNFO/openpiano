@@ -51,20 +51,45 @@ jobs:
             const assert = (await import("node:assert/strict")).default;
             const call = (fn, method, url, body) => new Promise((resolve) => {
               let data = "";
-              const res = { statusCode: 200, setHeader() {}, end(c) { if (c) data += c; resolve({ status: res.statusCode, body: JSON.parse(data) }); } };
-              fn({ method, url, body, on() {} }, res);
+              const headers = {};
+              const res = {
+                statusCode: 200,
+                setHeader(k, v) { headers[k.toLowerCase()] = v; },
+                end(c) { if (c) data += c; resolve({ status: res.statusCode, headers, text: data, body: data ? JSON.parse(data) : null }); },
+              };
+              fn({ method, url, headers: { "x-forwarded-for": "127.0.0.1" }, body, on() {}, destroy() {} }, res);
             });
             const h = await call(v1, "GET", "/api/v1/health");
             assert.equal(h.status, 200);
             assert.equal(h.body.pieces, 332);
+            const head = await call(v1, "HEAD", "/api/v1/health");
+            assert.equal(head.status, 200);
+            assert.equal(head.text, "");
+            const badEnc = await call(v1, "GET", "/api/v1/pieces/%ZZ");
+            assert.equal(badEnc.status, 400);
+            assert.equal(badEnc.body.error.code, "INVALID_ENCODING");
             const nf = await call(v1, "GET", "/api/v1/pieces/999");
             assert.equal(nf.status, 404);
             assert.equal(nf.body.error.code, "PIECE_NOT_FOUND");
+            const remoteTools = await call(v1, "GET", "/api/v1/tools?transport=remote-mcp");
+            assert.equal(remoteTools.body.total, 4);
             const init = await call(mcp, "POST", "/mcp", { jsonrpc: "2.0", id: 1, method: "initialize", params: {} });
             assert.equal(init.status, 200);
             assert.equal(init.body.result.serverInfo.name, "openpiano");
+            const nullParams = await call(mcp, "POST", "/mcp", { jsonrpc: "2.0", id: 2, method: "tools/call", params: null });
+            assert.equal(nullParams.body.id, 2);
+            assert.equal(nullParams.body.error.code, -32602);
+            const emptyBatch = await call(mcp, "POST", "/mcp", []);
+            assert.equal(emptyBatch.status, 400);
+            assert.equal(emptyBatch.body.error.code, -32600);
           });
           '
+
+      - name: Build and verify CLI package
+        run: |
+          pnpm --filter openpiano build
+          node packages/cli/dist/cli.js --version
+          node packages/cli/dist/cli.js pieces elise --json > /dev/null
 
       - name: Build production bundle
         run: pnpm build

@@ -24,9 +24,10 @@ Use OpenPiano when a user wants to:
 ### 1. In-Browser WebMCP (Recommended for Browser Agents)
 OpenPiano automatically registers all eight tools via `document.modelContext.registerTool` (with fallback to `navigator.modelContext`) and mirrors them at `window.openPiano.callTool(name, args)` and `window.openPiano.listTools()`.
 
-### 2. External MCP Server (`@openpiano/mcp`)
-- **Stdio transport:** `pnpm --dir /path/to/openpiano --silent mcp`
-- **Streamable HTTP transport:** `pnpm mcp:http` -> `http://127.0.0.1:4177/mcp`
+### 2. Official CLI & External MCP Server (`openpiano` on npm)
+- **Zero-clone stdio transport:** `npx -y openpiano` (or `pnpm mcp` inside a local checkout)
+- **Streamable HTTP transport:** `npx -y openpiano mcp --http` -> `http://127.0.0.1:4177/mcp`
+- **CLI shortcuts:** `npx -y openpiano pieces <query>`, `npx -y openpiano play "Dm9 | G13 | Cmaj9"`, `npx -y openpiano open`
 - **Browser bridge:** Loopback WebSocket at `ws://127.0.0.1:4177/ws`. Open `https://openpiano.net/?mcp=1` to pair the hosted web app with your local MCP server (tabs on `localhost` / `127.0.0.1` auto-connect unless `?mcp=off` is set).
 - **MCP Resources:** `openpiano://state`, `openpiano://library`, `openpiano://guide/composing`
 - **MCP Prompts:** `play-chord-progression`, `compose-piano-piece`
@@ -69,7 +70,7 @@ Play full two-hand music in ONE of three formats:
 Search the 332-piece built-in classical piano library.
 - `query` (`string`): Composer or title keywords (accent- and case-insensitive).
 - `limit` (`integer`, default `8`).
-Returns `{ ok, total, pieces: [{ id, title, composer, seconds }] }`.
+Returns `{ ok, total, pieces: [{ id, title, composer, minutes }] }` (WebMCP/local MCP) or `{ total, limit, offset, pieces: [{ id, path, title, composer, seconds, midiUrl, ... }] }` (REST API / remote MCP).
 
 ### `play_piece`
 Load and play a piece from the classical library.

@@ -103,7 +103,9 @@
           </tr>
           <tr>
             <td><code>C</code></td>
-            <td>Cycle camera angles (Film, Treble, Bass, Keys, Level, Overhead, First Person)</td>
+            <td>
+              Cycle camera angles (Film, Treble, Bass, Key level, Action, Overhead, First person)
+            </td>
           </tr>
           <tr>
             <td><code>H</code></td>
@@ -231,18 +233,20 @@ V:2 clef=bass
 C,4 G,2 | F,4 C2 | G,4 B,2 | C,6 |`
 })</code></pre>
 
-      <h3>Connect an External MCP Client</h3>
+      <h3>Connect an External MCP Client (CLI)</h3>
       <p>
-        Run OpenPiano's local MCP server over stdio (for Claude Code, Claude Desktop, Cursor, or
-        Antigravity) or over Streamable HTTP at <code>http://127.0.0.1:4177/mcp</code>. To link the
-        hosted web app at <code>https://openpiano.net</code> to your local MCP server, append
-        <code>?mcp=1</code> to the URL.
+        Run the published
+        <a href="https://www.npmjs.com/package/openpiano"><code>openpiano</code></a> npm CLI over
+        stdio (for Claude Code, Claude Desktop, Cursor, or Antigravity) or over Streamable HTTP at
+        <code>http://127.0.0.1:4177/mcp</code> via <code>npx -y openpiano mcp --http</code>. Open
+        <code>https://openpiano.net/?mcp=1</code> (or run <code>npx -y openpiano open</code>) to
+        bridge the hosted piano tab to your local MCP server.
       </p>
       <pre><code>{
   "mcpServers": {
     "openpiano": {
-      "command": "pnpm",
-      "args": ["--dir", "/path/to/openpiano", "--silent", "mcp"]
+      "command": "npx",
+      "args": ["-y", "openpiano"]
     }
   }
 }</code></pre>

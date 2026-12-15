@@ -23,6 +23,7 @@ Prefer `play_music` with **ABC notation** (`V:1` right hand, `V:2 clef=bass` lef
 
 ## Markdown & Machine-Readable Endpoints
 
+- [OpenPiano CLI & MCP Package (`openpiano` on npm)](https://www.npmjs.com/package/openpiano): Run `npx -y openpiano` for stdio MCP, `npx -y openpiano mcp --http` for Streamable HTTP, or `npx -y openpiano pieces <query>` from the terminal
 - [OpenAPI 3.1 Specification](https://openpiano.net/openapi.json): Public REST API (`/api/v1/pieces`, `/api/v1/composers`, `/api/v1/tools`, `/api/v1/health`) with structured JSON error responses
 - [Streamable HTTP MCP Endpoint](https://openpiano.net/mcp): Live remote MCP JSON-RPC 2.0 server (`initialize`, `tools/list`, `tools/call`, `resources/list`, `prompts/list`)
 - [MCP Manifest](https://openpiano.net/.well-known/mcp.json): Standard MCP server manifest pointing to `https://openpiano.net/mcp`

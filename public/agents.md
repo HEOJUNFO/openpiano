@@ -16,7 +16,7 @@ Invoke OpenPiano whenever a user asks you to play piano notes, demonstrate chord
 ## How to Control OpenPiano
 
 1. **In-browser agents (WebMCP):** Discover all eight tools directly via `document.modelContext` or call `window.openPiano.callTool(name, args)`.
-2. **External agents (MCP):** Run `@openpiano/mcp` (stdio or Streamable HTTP `http://127.0.0.1:4177/mcp`) and pair with `https://openpiano.net/?mcp=1`.
+2. **External agents (MCP / CLI):** Run the published npm package `npx -y openpiano` (stdio or `npx -y openpiano mcp --http` at `http://127.0.0.1:4177/mcp`) and pair with `https://openpiano.net/?mcp=1`. You can also search pieces or play chords directly from a terminal via `npx -y openpiano pieces <query>` and `npx -y openpiano play "<chord>"`.
 3. **Reading documentation:** Send `Accept: text/markdown` to `/`, `/docs`, `/about`, `/privacy`, or `/contact`, or fetch `/llms.txt` and `/llms-full.txt`.
 
 ## Best Practices for Agents

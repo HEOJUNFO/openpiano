@@ -6,7 +6,7 @@
 
 **Watch and hear any piano MIDI file played on an open-front upright piano in your browser.**
 
-[Play Live at openpiano.net](https://openpiano.net) · [Documentation](https://openpiano.net/docs) · [OpenAPI Spec](https://openpiano.net/openapi.json) · [llms.txt](https://openpiano.net/llms.txt)
+[Play Live at openpiano.net](https://openpiano.net) · [npm (`openpiano`)](https://www.npmjs.com/package/openpiano) · [Documentation](https://openpiano.net/docs) · [OpenAPI Spec](https://openpiano.net/openapi.json) · [llms.txt](https://openpiano.net/llms.txt)
 
 <br />
 
@@ -77,18 +77,18 @@ Open the local URL Vite prints. OpenPiano loads a familiar piece (such as _Für 
 
 ### Keyboard Shortcuts
 
-| Key              | Action                                                                                |
-| ---------------- | ------------------------------------------------------------------------------------- |
-| `Space`          | Play or pause                                                                         |
-| `Left` / `Right` | Seek backward or forward 5 seconds                                                    |
-| `Home`           | Jump back to the start                                                                |
-| `L`              | Open the 332-piece library search                                                     |
-| `C`              | Cycle cameras (`Film`, `Treble`, `Bass`, `Keys`, `Level`, `Overhead`, `First person`) |
-| `H`              | Show or hide the hands (keys and hammers keep moving)                                 |
-| `W`              | Toggle 16:9 full height and 21:9 cinema frame                                         |
-| `N` / `P`        | Next piece, or restart / previous piece                                               |
-| `M`              | Mute or restore volume                                                                |
-| `F`              | Toggle full screen                                                                    |
+| Key              | Action                                                                                      |
+| ---------------- | ------------------------------------------------------------------------------------------- |
+| `Space`          | Play or pause                                                                               |
+| `Left` / `Right` | Seek backward or forward 5 seconds                                                          |
+| `Home`           | Jump back to the start                                                                      |
+| `L`              | Open the 332-piece library search                                                           |
+| `C`              | Cycle cameras (`Film`, `Treble`, `Bass`, `Key level`, `Action`, `Overhead`, `First person`) |
+| `H`              | Show or hide the hands (keys and hammers keep moving)                                       |
+| `W`              | Toggle 16:9 full height and 21:9 cinema frame                                               |
+| `N` / `P`        | Next piece, or restart / previous piece                                                     |
+| `M`              | Mute or restore volume                                                                      |
+| `F`              | Toggle full screen                                                                          |
 
 During playback, the controls fade out once the pointer rests, leaving only the subtle OpenPiano watermark. Move the pointer or press any key to bring the bar back.
 
@@ -117,28 +117,30 @@ page script -----------------------> window.openPiano ----------+
 | `configure_player` | Set camera, speed (`0.25-2`), volume, mute, hands visibility, or 21:9 cinema frame                                  |
 | `get_player_state` | Read active piece metadata, playback time, and player settings                                                      |
 
-### Connect an External MCP Client
+### Connect an External MCP Client (Zero-Clone CLI)
 
-Add OpenPiano to your MCP client config:
+Install nothing and add the published [`openpiano`](https://www.npmjs.com/package/openpiano) CLI directly to Claude Desktop, Claude Code, Cursor, Antigravity, or any MCP client:
 
 ```json
 {
   "mcpServers": {
     "openpiano": {
-      "command": "pnpm",
-      "args": ["--dir", "/path/to/openpiano", "--silent", "mcp"]
+      "command": "npx",
+      "args": ["-y", "openpiano"]
     }
   }
 }
 ```
 
-Or run the local Streamable HTTP server on `http://127.0.0.1:4177/mcp`:
+Then open [https://openpiano.net/?mcp=1](https://openpiano.net/?mcp=1) (or run `npx -y openpiano open`) to link the live 3D piano to your local MCP bridge on `ws://127.0.0.1:4177/ws`. You can also search the library or play chords straight from your terminal:
 
 ```sh
-pnpm mcp:http
+npx -y openpiano mcp --http                      # Streamable HTTP at http://127.0.0.1:4177/mcp
+npx -y openpiano pieces chopin nocturne          # Search all 332 classical works
+npx -y openpiano play "Dm9 | G13 | Cmaj9"        # Play a chord progression on a connected tab
 ```
 
-Any OpenPiano tab on `localhost` or `127.0.0.1` auto-connects to the bridge at `ws://127.0.0.1:4177/ws` (add `?mcp=off` to opt out). To link the hosted web app to your local MCP server, open `https://openpiano.net/?mcp=1`.
+Developing from a local repo checkout? `pnpm mcp` (stdio) and `pnpm mcp:http` (Streamable HTTP) run directly from source, and any tab on `localhost` or `127.0.0.1` auto-connects unless `?mcp=off` is set.
 
 For remote read-only catalog search, composing guides, and prompts without running anything locally, point any Streamable HTTP MCP client at `https://openpiano.net/mcp`.
 
@@ -207,6 +209,7 @@ apps/web (@openpiano/web)        Composition root, HUD, Web Worker, WebCodecs vi
   └── @openpiano/fingering       Biomechanical two-hand fingering planner
         └── @openpiano/score     Domain core: MIDI, ABC, chords, 332-piece catalogue
 packages/mcp (@openpiano/mcp)    Node.js MCP server (stdio + Streamable HTTP) & WS bridge hub
+packages/cli (openpiano)         Published npm CLI & zero-clone MCP binary (`npx -y openpiano`)
 api/                             Vercel read-only catalog API & remote Streamable HTTP MCP
 ```
 

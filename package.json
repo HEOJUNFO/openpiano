@@ -1,5 +1,5 @@
 {
-  "name": "openpiano",
+  "name": "openpiano-workspace",
   "version": "1.0.0",
   "description": "3D open-front upright concert piano MIDI player for the browser with 48 kHz lossless audio, biomechanical hand fingering, 4K export, and WebMCP/MCP control.",
   "license": "MIT",

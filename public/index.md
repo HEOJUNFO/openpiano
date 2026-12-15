@@ -55,4 +55,4 @@ No. MIDI parsing, fingering planning, audio synthesis, and 4K video rendering al
 
 ### How do agents connect to OpenPiano?
 
-In-browser agents discover tools automatically through WebMCP (`document.modelContext`) or `window.openPiano`. External MCP clients (Claude Code, Claude Desktop, Cursor, Antigravity) connect through `@openpiano/mcp` over stdio or Streamable HTTP (`http://127.0.0.1:4177/mcp`).
+In-browser agents discover tools automatically through WebMCP (`document.modelContext`) or `window.openPiano`. External MCP clients (Claude Code, Claude Desktop, Cursor, Antigravity) connect with `npx -y openpiano` (stdio) or `npx -y openpiano mcp --http` (`http://127.0.0.1:4177/mcp`) and pair with `https://openpiano.net/?mcp=1`.
