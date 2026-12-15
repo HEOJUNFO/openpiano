@@ -363,8 +363,8 @@
           <button class="pill" id="export" aria-label="Export video" title="Export video" disabled>
             <i data-lucide="clapperboard"></i><span>Export video</span>
           </button>
-          <button class="pill" id="about" aria-label="Score details" title="Score details">
-            <i data-lucide="info"></i><span>Score details</span>
+          <button class="pill" id="about" aria-label="About" title="About OpenPiano">
+            <i data-lucide="info"></i><span>About</span>
           </button>
           <a
             class="pill icon-pill"
@@ -508,19 +508,61 @@
       <div id="busy" role="status">
         <span class="meter"></span><span id="status">Preparing the piano</span>
       </div>
-      <dialog id="details" aria-labelledby="detailTitle">
+      <dialog id="details" aria-labelledby="aboutTitle">
         <button aria-label="Close" class="close" data-close><i data-lucide="x"></i></button>
-        <h2 id="detailTitle">Score</h2>
-        <p id="caption"></p>
-        <p id="credit" hidden></p>
-        <div id="permalink" hidden></div>
-        <p id="warnings" hidden></p>
+        <div class="about-brand">
+          <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+            <path
+              d="M3.9 7.5h5.3v9.1a1.2 1.2 0 0 0 1.2 1.2h.2v4.9a1.8 1.8 0 0 1-1.8 1.8h-4A1.8 1.8 0 0 1 3 22.7V8.4a.9.9 0 0 1 .9-.9Z"
+              fill="currentColor"
+            />
+            <path
+              d="M14.3 7.5h3.4v9.1a1.2 1.2 0 0 0 1.2 1.2h.9v4.9a1.8 1.8 0 0 1-1.8 1.8h-4a1.8 1.8 0 0 1-1.8-1.8v-4.9h.9a1.2 1.2 0 0 0 1.2-1.2V7.5Z"
+              fill="currentColor"
+            />
+            <path
+              d="M22.8 7.5h5.3a.9.9 0 0 1 .9.9v14.3a1.8 1.8 0 0 1-1.8 1.8h-4a1.8 1.8 0 0 1-1.8-1.8v-4.9h.2a1.2 1.2 0 0 0 1.2-1.2V7.5Z"
+              fill="currentColor"
+            />
+          </svg>
+          <h2 id="aboutTitle">OpenPiano</h2>
+        </div>
+        <p class="about-lead">
+          An open-front 3D concert upright piano for the browser. Drop any MIDI file, explore 332
+          classical works, or let an AI agent play live over WebMCP and MCP.
+        </p>
+        <dl class="about-specs">
+          <div>
+            <dt>Sound</dt>
+            <dd>48 kHz lossless Salamander Grand</dd>
+          </div>
+          <div>
+            <dt>Motion</dt>
+            <dd>Biomechanical fingering &amp; 88-key action</dd>
+          </div>
+          <div>
+            <dt>Export</dt>
+            <dd>Local 4K video in your browser</dd>
+          </div>
+          <div>
+            <dt>Agents</dt>
+            <dd>WebMCP &amp; Model Context Protocol</dd>
+          </div>
+        </dl>
+        <section class="about-score" aria-labelledby="detailTitle">
+          <span class="about-eyebrow">Current score</span>
+          <h3 id="detailTitle">Score</h3>
+          <p id="caption"></p>
+          <p id="credit" hidden></p>
+          <div id="permalink" hidden></div>
+          <p id="warnings" hidden></p>
+        </section>
         <div class="buttons">
           <button class="secondary" data-open>Open MIDI</button>
         </div>
         <footer>
-          <a href="/about">About</a><a href="/docs">Docs</a><a href="/privacy">Privacy</a
-          ><a href="/contact">Contact</a
+          <a href="/about">Overview</a><a href="/docs">Docs &amp; MCP</a
+          ><a href="/privacy">Privacy</a><a href="/contact">Contact</a
           ><a href="/music/credits.txt" target="_blank" rel="noopener">Music credits</a
           ><a href="/stage/credits.txt" target="_blank" rel="noopener">Model credits</a>
         </footer>

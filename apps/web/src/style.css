@@ -349,8 +349,8 @@ header > * {
   transition: opacity 0.5s ease-out;
 }
 /*
- * The header buttons: open a file, export a video, show the score details. Each button of the
- * controls is a ghost button: a thin outline and no fill.
+ * The header buttons: open a file, export a video, open About, and visit GitHub. Each button of
+ * the controls is a ghost button: a thin outline and no fill.
  */
 .pill,
 a.pill {
@@ -1162,6 +1162,90 @@ dialog {
   background: var(--glass-dialog);
   overflow-wrap: anywhere;
 }
+#details {
+  width: min(464px, calc(100vw - 36px));
+}
+.about-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-right: 34px;
+}
+.about-brand .mark {
+  width: 22px;
+  height: 22px;
+}
+.about-brand h2 {
+  padding-right: 0;
+  font-size: 23px;
+  line-height: 1.15;
+}
+.about-lead {
+  margin: 10px 0 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--text);
+}
+#details .buttons {
+  margin-top: 14px;
+}
+#details footer {
+  margin-top: 16px;
+  gap: 8px 13px;
+}
+#details footer a {
+  font-size: 12px;
+}
+.about-specs {
+  margin: 16px 0 0;
+  padding: 14px 0;
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 18px;
+}
+.about-specs dt {
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.about-specs dd {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--paper);
+}
+.about-score {
+  margin-top: 16px;
+  padding: 13px 15px;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: #fff0d606;
+}
+.about-eyebrow {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--amber);
+  opacity: 0.85;
+}
+#detailTitle {
+  margin: 5px 0 0;
+  font: 400 19px/1.25 var(--serif);
+  letter-spacing: -0.012em;
+  color: var(--paper);
+  text-wrap: balance;
+}
+.about-score #caption {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--text);
+}
 dialog::backdrop {
   background: #04030240;
   -webkit-backdrop-filter: blur(2px);
@@ -1751,6 +1835,10 @@ progress::-moz-progress-bar {
   }
   .agent-bar {
     gap: 6px;
+  }
+  .about-specs {
+    grid-template-columns: 1fr;
+    gap: 10px;
   }
 }
 /* A phone has no space for the volume slider. The mute button stays. */

@@ -123,10 +123,8 @@ input('volume').oninput = () => player.setVolume(input('volume').valueAsNumber)
 button('mute').onclick = () => player.toggleMute()
 
 button('about').onclick = () => {
-  if (player.score) {
-    player.stop()
-    detailsDialog.showModal()
-  }
+  if (player.score) player.stop()
+  detailsDialog.showModal()
 }
 document.querySelectorAll<HTMLButtonElement>('[data-close]').forEach((btn) => {
   const dlg = btn.closest('dialog')

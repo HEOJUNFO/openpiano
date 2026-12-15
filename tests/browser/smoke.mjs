@@ -257,7 +257,8 @@ async function check(page, origin) {
   assert.equal(video.height, (Number(width) * 9) / 16)
   assert.ok(video.length > 1)
   await page.click('#cancel')
-  // The score details have no demo piece. The list of pieces brings a built-in piece back.
+  // The About dialog shows the current score and Open MIDI action. The list brings a built-in piece back.
+  assert.equal((await page.textContent('#about')).trim(), 'About')
   await page.click('#about')
   assert.deepEqual(
     await page.$$eval('#details .buttons > *', (all) => all.map((b) => b.textContent)),
