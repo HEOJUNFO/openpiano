@@ -9,11 +9,11 @@ export interface ShortcutDeps {
   player: PlayerController
   chrome: Chrome
   library: Library
-  selectCamera: (view: View) => void
+  closePopovers: () => void
 }
 
 /** Bind keyboard shortcuts for playback, navigation, camera switching, and display modes. */
-export function bindShortcuts({ player, chrome, library, selectCamera }: ShortcutDeps) {
+export function bindShortcuts({ player, chrome, library, closePopovers }: ShortcutDeps) {
   document.addEventListener('keydown', (e) => {
     if (e.metaKey || e.altKey || e.ctrlKey || document.querySelector('dialog[open]')) return
     chrome.show()
@@ -27,22 +27,27 @@ export function bindShortcuts({ player, chrome, library, selectCamera }: Shortcu
       return
     }
     const key = e.key.toLowerCase()
+    if (e.key === 'ArrowLeft') {
+      if (chrome.isAgentMode) return
+      player.seek(player.piano.time - 5)
+      return
+    }
+    if (e.key === 'ArrowRight') {
+      if (chrome.isAgentMode) return
+      player.seek(player.piano.time + 5)
+      return
+    }
+    if (e.repeat) return
     if (e.key === ' ') {
       if (chrome.isAgentMode && !chrome.isAudioHeld) return
       e.preventDefault()
       void player.toggle()
     } else if (e.key === 'Escape') {
-      library.close()
+      closePopovers()
       if (!document.fullscreenElement && chrome.isFullscreen) chrome.setFullscreen(false)
     } else if (e.key === 'Home') {
       if (chrome.isAgentMode) return
       player.seek(0)
-    } else if (e.key === 'ArrowLeft') {
-      if (chrome.isAgentMode) return
-      player.seek(player.piano.time - 5)
-    } else if (e.key === 'ArrowRight') {
-      if (chrome.isAgentMode) return
-      player.seek(player.piano.time + 5)
     } else if (key === 'm') {
       button('mute').click()
     } else if (key === 'f') {
@@ -65,7 +70,7 @@ export function bindShortcuts({ player, chrome, library, selectCamera }: Shortcu
     } else if (key === 'c') {
       const all = Object.keys(labels) as View[]
       const next = all[(all.indexOf(player.view) + 1) % all.length]
-      selectCamera(next)
+      player.setView(next)
       // A small window hides the camera label in the bar; announce it via toast.
       if (el('cameras').hidden) chrome.notify('Camera: ' + labels[next], 1400)
     }

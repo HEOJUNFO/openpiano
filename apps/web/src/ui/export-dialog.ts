@@ -39,10 +39,13 @@ export function bindExportDialog(player: PlayerController, chrome: Chrome): HTML
     cancel?.abort()
     revokeBlob()
   }
-  button('cancel').onclick = () => {
+  const requestClose = () => {
     if (player.rendering) cancel?.abort()
     else movieDialog.close()
   }
+  button('cancel').onclick = requestClose
+  const closeIcon = movieDialog.querySelector<HTMLButtonElement>('[data-close]')
+  if (closeIcon) closeIcon.onclick = requestClose
 
   el('options').onsubmit = async (e) => {
     e.preventDefault()

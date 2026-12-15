@@ -1,6 +1,7 @@
 import { normalizeSearchText } from '@openpiano/score'
 import type { Piece } from '@openpiano/score'
 import { button, el, input, labelTime } from './dom'
+import { onOutsideInteraction } from './transport'
 
 export interface Library {
   /** Mark the piece that plays. A file of the user has no piece. */
@@ -117,12 +118,7 @@ export function createLibrary(pieces: readonly Piece[], choose: (piece: Piece) =
 
   const pair = title.parentElement!
   title.onclick = () => (panel.hidden ? show() : hide())
-  document.addEventListener('pointerdown', (e) => {
-    if (!pair.contains(e.target as Node)) hide()
-  })
-  document.addEventListener('focusin', (e) => {
-    if (!pair.contains(e.target as Node)) hide()
-  })
+  onOutsideInteraction(pair, () => hide())
   find.oninput = filter
   panel.addEventListener('keydown', (e) => {
     // The shortcuts of the player do not apply in the panel.

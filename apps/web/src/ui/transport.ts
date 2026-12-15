@@ -59,6 +59,16 @@ export function createTimeline(): Timeline {
   }
 }
 
+/** Close a popover whenever pointer input or focus moves outside its container. */
+export function onOutsideInteraction(container: HTMLElement, close: () => void) {
+  document.addEventListener('pointerdown', (e) => {
+    if (!container.contains(e.target as Node)) close()
+  })
+  document.addEventListener('focusin', (e) => {
+    if (!container.contains(e.target as Node)) close()
+  })
+}
+
 /** Open and close a panel from its button. A click or focus outside the pair closes it. */
 export function bindPopover(triggerId: string, panelId: string): (restoreFocus?: boolean) => void {
   const toggle = button(triggerId)
@@ -86,12 +96,7 @@ export function bindPopover(triggerId: string, panelId: string): (restoreFocus?:
       items()[0]
     current?.focus({ preventScroll: true })
   }
-  document.addEventListener('pointerdown', (e) => {
-    if (!toggle.parentElement!.contains(e.target as Node)) close()
-  })
-  document.addEventListener('focusin', (e) => {
-    if (!toggle.parentElement!.contains(e.target as Node)) close()
-  })
+  onOutsideInteraction(toggle.parentElement!, () => close())
   panel.onkeydown = (e) => {
     e.stopPropagation()
     if (e.key === 'Escape') {
@@ -116,16 +121,16 @@ export function bindPopover(triggerId: string, panelId: string): (restoreFocus?:
   return close
 }
 
-/** Fill a group with one radio button for each item. Returns a programmatic selector. */
+/** Fill a group with one radio button for each item. Returns a pure DOM updater for the active key. */
 export function createRadioGroup<T extends string>(
   groupId: string,
   items: Record<T, string>,
   initial: T,
   onSelect: (key: T) => void,
   preview?: (key: T) => string,
-): (key: T | undefined, notify?: boolean) => void {
+): (key: T | undefined) => void {
   const rows: HTMLButtonElement[] = []
-  const choose = (key: T | undefined, fire = true) => {
+  const set = (key: T | undefined) => {
     let matched = false
     for (const b of rows) {
       const checked = key !== undefined && b.dataset.key === key
@@ -134,7 +139,6 @@ export function createRadioGroup<T extends string>(
       b.tabIndex = checked ? 0 : -1
     }
     if (!matched && rows[0]) rows[0].tabIndex = 0
-    if (fire && key !== undefined) onSelect(key)
   }
 
   for (const key of Object.keys(items) as T[]) {
@@ -162,10 +166,10 @@ export function createRadioGroup<T extends string>(
       }
     }
     b.append(items[key])
-    b.onclick = () => choose(key)
+    b.onclick = () => onSelect(key)
     rows.push(b)
     el(groupId).append(b)
   }
-  choose(initial, false)
-  return choose
+  set(initial)
+  return set
 }

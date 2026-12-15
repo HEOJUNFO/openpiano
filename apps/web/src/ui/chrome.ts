@@ -38,7 +38,7 @@ export interface Chrome {
 }
 
 /** Manages HUD chrome, idle auto-hide, notifications, and metadata labels. */
-export function createChrome(onResize: () => void): Chrome {
+export function createChrome(onResize: () => void, onCloseManualPanels?: () => void): Chrome {
   const player = el('player')
   const screen = el('screen')
   const busy = el('busy')
@@ -77,10 +77,7 @@ export function createChrome(onResize: () => void): Chrome {
   }
 
   function closeManualPanels() {
-    el('library').hidden = true
-    button('score').setAttribute('aria-expanded', 'false')
-    el('speeds').hidden = true
-    button('speed').setAttribute('aria-expanded', 'false')
+    onCloseManualPanels?.()
     el('drop').hidden = true
     for (const id of ['details', 'movie']) {
       const dlg = document.getElementById(id) as HTMLDialogElement | null
@@ -121,7 +118,14 @@ export function createChrome(onResize: () => void): Chrome {
     (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return
       const inOverlay = !!document.querySelector('.pop:not([hidden]),dialog[open]')
-      if (e.key === 'Tab' || (inOverlay && (e.key === 'ArrowUp' || e.key === 'ArrowDown'))) {
+      if (
+        e.key === 'Tab' ||
+        (inOverlay &&
+          (e.key === 'ArrowUp' ||
+            e.key === 'ArrowDown' ||
+            e.key === 'ArrowLeft' ||
+            e.key === 'ArrowRight'))
+      ) {
         root.dataset.focus = 'keyboard'
       }
     },

@@ -52,6 +52,7 @@ export class PlayerController {
   private loadAbort: AbortController | undefined
   private lastVolume = 0.85
   private angleErrorShown = false
+  private stageFailed = false
 
   constructor(deps: PlayerDeps) {
     this.canvas = deps.canvas
@@ -83,6 +84,7 @@ export class PlayerController {
         this.resize()
       })
       .catch(() => {
+        this.stageFailed = true
         this.chrome.setStatus()
         this.chrome.notify(
           'The piano needs WebGL 2. Enable hardware acceleration and reload.',
@@ -313,7 +315,7 @@ export class PlayerController {
       if (seq !== this.loadToken) return replaced
       this.chrome.setStatus()
       fault = err instanceof Error ? err.message : 'This file could not load. Choose a MIDI file.'
-      this.chrome.notify(fault)
+      if (!this.stageFailed) this.chrome.notify(fault)
     } finally {
       if (seq === this.loadToken) {
         this.isLoading = false

@@ -36,9 +36,17 @@ const canvas = el<HTMLCanvasElement>('scene')
 const detailsDialog = dialog('details')
 
 let player: PlayerController
-const chrome = createChrome(() => player?.resize())
-const timeline = createTimeline()
 const library = createLibrary(pieces, (piece) => void player.load(piece, true))
+const closeSpeeds = bindPopover('speed', 'speeds')
+const closeCameras = bindPopover('camera', 'cameras')
+const chrome = createChrome(
+  () => player?.resize(),
+  () => {
+    library.close()
+    closeSpeeds()
+  },
+)
+const timeline = createTimeline()
 
 const SPEED_PRESETS = {
   '0.5': '0.5×',
@@ -50,9 +58,19 @@ const SPEED_PRESETS = {
 } as const
 const SPEED_KEYS = Object.keys(SPEED_PRESETS) as (keyof typeof SPEED_PRESETS)[]
 
-let selectCamera: ((view: View | undefined, notify?: boolean) => void) | undefined
-let selectSpeed:
-  ((key: keyof typeof SPEED_PRESETS | undefined, notify?: boolean) => void) | undefined
+const setCameraRadio = createRadioGroup<View>(
+  'angles',
+  labels,
+  chrome.motionReduced ? 'treble' : 'auto',
+  (view) => player.setView(view),
+  (view) => (view === 'auto' ? '' : imageUrl(view)),
+)
+const setSpeedRadio = createRadioGroup<keyof typeof SPEED_PRESETS>(
+  'rates',
+  SPEED_PRESETS,
+  '1.0',
+  (rate) => player.setSpeed(Number(rate)),
+)
 
 player = new PlayerController({
   canvas,
@@ -60,22 +78,19 @@ player = new PlayerController({
   chrome,
   timeline,
   onPieceChange: (piece) => library.setCurrent(piece),
-  onViewChange: (view) => selectCamera?.(view, false),
+  onViewChange: setCameraRadio,
   onSpeedChange: (speed) => {
-    const key = SPEED_KEYS.find((k) => Number(k) === speed)
-    selectSpeed?.(key, false)
+    setSpeedRadio(SPEED_KEYS.find((k) => Number(k) === speed))
   },
 })
 
-// Transport and popover controls
+// Transport controls
 button('play').onclick = () => void player.toggle()
 button('previous').onclick = () => player.step(-1)
 button('next').onclick = () => player.step(1)
 input('seek').oninput = () => player.seek(input('seek').valueAsNumber)
 input('volume').oninput = () => player.setVolume(input('volume').valueAsNumber)
 button('mute').onclick = () => player.toggleMute()
-bindPopover('speed', 'speeds')
-bindPopover('camera', 'cameras')
 
 button('about').onclick = () => {
   if (player.score) {
@@ -83,20 +98,10 @@ button('about').onclick = () => {
     detailsDialog.showModal()
   }
 }
-document
-  .querySelectorAll<HTMLButtonElement>('[data-close]')
-  .forEach((btn) => (btn.onclick = () => btn.closest('dialog')?.close()))
-
-selectCamera = createRadioGroup<View>(
-  'angles',
-  labels,
-  player.view,
-  (view) => player.setView(view),
-  (view) => (view === 'auto' ? '' : imageUrl(view)),
-)
-selectSpeed = createRadioGroup<keyof typeof SPEED_PRESETS>('rates', SPEED_PRESETS, '1.0', (rate) =>
-  player.setSpeed(Number(rate)),
-)
+document.querySelectorAll<HTMLButtonElement>('[data-close]').forEach((btn) => {
+  const dlg = btn.closest('dialog')
+  if (dlg && dlg.id !== 'movie') btn.onclick = () => dlg.close()
+})
 
 // Display mode toggles
 button('full').onclick = async () => {
@@ -118,7 +123,16 @@ button('hands').onclick = () => player.setHandsShown(!player.handsShown)
 
 const movieDialog = bindExportDialog(player, chrome)
 bindFileDrop({ player, chrome, detailsDialog, movieDialog })
-bindShortcuts({ player, chrome, library, selectCamera })
+bindShortcuts({
+  player,
+  chrome,
+  library,
+  closePopovers: () => {
+    library.close()
+    closeSpeeds()
+    closeCameras()
+  },
+})
 
 createIcons({
   icons: {
@@ -143,16 +157,23 @@ createIcons({
 })
 
 let manualOverride = false
+let bridgeWasConnected = false
+let webmcpActive = false
 const tools = agentTools(player.toAgentPort())
 const bridge = connectMcpBridge(tools, {
   onStateChange(state) {
     if (state === 'connected') {
+      bridgeWasConnected = true
       chrome.setAgentConnected(true)
-      if (!manualOverride) chrome.setAgentMode(true)
+      if (!manualOverride && !player.rendering) chrome.setAgentMode(true)
     } else if (state === 'disconnected' || state === 'disabled') {
-      manualOverride = false
-      chrome.setAgentConnected(false)
-      chrome.setAgentMode(false)
+      if (!bridgeWasConnected) return
+      bridgeWasConnected = false
+      if (!webmcpActive) {
+        manualOverride = false
+        chrome.setAgentConnected(false)
+        chrome.setAgentMode(false)
+      }
     }
   },
 })
@@ -160,6 +181,7 @@ const READ_ONLY_TOOLS = new Set(tools.filter((t) => t.readOnly).map((t) => t.nam
 shareTools(tools, bridge, {
   onToolCall(name) {
     if (READ_ONLY_TOOLS.has(name) || player.rendering) return
+    webmcpActive = true
     chrome.setAgentConnected(true)
     if (!manualOverride) chrome.setAgentMode(true)
   },
