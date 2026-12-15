@@ -439,7 +439,8 @@ export async function createStage(
       blend = undefined
     },
     setNotes(notes, transitionMs = 0) {
-      if (transitionMs > 0 && hasSnapshot) {
+      const live = transitionMs > 0 && hasSnapshot
+      if (live) {
         blend = {
           from: clonePoseSnapshot(lastSnapshot),
           start: performance.now(),
@@ -450,7 +451,8 @@ export async function createStage(
       }
       const { events, keysDown } = prepare(notes)
       director = new Director(events)
-      player = new Performer(events)
+      // The hands move from the old keys to the new keys, and not through the lap.
+      player = new Performer(events, live)
       sharp.clear()
       action = new Action(keysDown)
     },
