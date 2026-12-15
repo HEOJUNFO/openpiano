@@ -3,7 +3,7 @@ import { createReadStream, existsSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { IncomingMessage, Server as HttpServer, ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { extname, join, resolve } from 'node:path'
+import { extname, isAbsolute, join, relative, resolve } from 'node:path'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import type { Server as McpServer } from '@modelcontextprotocol/sdk/server/index.js'
 import { WebSocket, WebSocketServer } from 'ws'
@@ -15,6 +15,9 @@ import { createOpenPianoMcpServer } from './server'
 const VERSION = '1.0.0'
 const CALL_TIMEOUT_MS = 45_000
 const MAX_RPC_BODY_BYTES = 16 * 1024 * 1024 // 16 MiB (handles large base64 MIDI files)
+const MAX_MCP_SESSIONS = 64
+const MCP_SESSION_TTL_MS = 30 * 60_000
+const DEFAULT_REMOTE_ORIGINS = ['https://openpiano.net', 'https://www.openpiano.net'] as const
 
 const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -51,6 +54,7 @@ interface PendingCall {
 interface HttpMcpSession {
   server: McpServer
   transport: StreamableHTTPServerTransport
+  lastUsedAt: number
 }
 
 export interface BridgeHubOptions {
@@ -60,18 +64,44 @@ export interface BridgeHubOptions {
   staticDir?: string
   /** Additional origins permitted to open WebSocket bridge connections. */
   allowOrigins?: string[]
+  /** When true, only allow loopback origins (disables default https://openpiano.net pairing). */
+  localOnly?: boolean
 }
 
-function isAllowedOrigin(origin: string | undefined, extra: readonly string[]): boolean {
+function formatHost(host: string): string {
+  return host.includes(':') && !host.startsWith('[') ? `[${host}]` : host
+}
+
+function isLoopbackName(hostname: string): boolean {
+  return (
+    hostname === '127.0.0.1' ||
+    hostname === 'localhost' ||
+    hostname === '[::1]' ||
+    hostname === '::1'
+  )
+}
+
+function isAllowedHostHeader(hostHeader: string | undefined, boundHost: string): boolean {
+  if (!hostHeader) return true
+  try {
+    const parsed = new URL(`http://${hostHeader}`)
+    return isLoopbackName(parsed.hostname) || parsed.hostname === formatHost(boundHost)
+  } catch {
+    return false
+  }
+}
+
+function isAllowedOrigin(
+  origin: string | undefined,
+  extra: readonly string[],
+  localOnly: boolean,
+): boolean {
   if (!origin) return true // Non-browser clients / tests
   if (extra.includes(origin)) return true
+  if (!localOnly && (DEFAULT_REMOTE_ORIGINS as readonly string[]).includes(origin)) return true
   try {
     const parsed = new URL(origin)
-    return (
-      parsed.hostname === '127.0.0.1' ||
-      parsed.hostname === 'localhost' ||
-      parsed.hostname === '[::1]'
-    )
+    return isLoopbackName(parsed.hostname)
   } catch {
     return false
   }
@@ -115,6 +145,7 @@ export class BridgeHub implements BridgeExecutor {
   private readonly requestedPort: number
   private readonly staticDir: string | undefined
   private readonly allowOrigins: string[]
+  private readonly localOnly: boolean
   private readonly tabs = new Map<string, ConnectedTab>()
   private readonly pending = new Map<string, PendingCall>()
   private readonly mcpSessions = new Map<string, HttpMcpSession>()
@@ -132,6 +163,7 @@ export class BridgeHub implements BridgeExecutor {
         ? resolve(options.staticDir)
         : undefined
     this.allowOrigins = options.allowOrigins ?? []
+    this.localOnly = options.localOnly ?? false
 
     this.server = createServer((req, res) => {
       void this.handleHttp(req, res).catch((err) => {
@@ -146,14 +178,19 @@ export class BridgeHub implements BridgeExecutor {
 
     this.wss = new WebSocketServer({ noServer: true })
     this.server.on('upgrade', (req, socket, head) => {
-      const url = new URL(req.url ?? '/', `http://${this.host}`)
+      if (!isAllowedHostHeader(req.headers.host, this.host)) {
+        socket.write('HTTP/1.1 403 Forbidden\r\n\r\n')
+        socket.destroy()
+        return
+      }
+      const url = new URL(req.url ?? '/', `http://${formatHost(this.host)}`)
       if (url.pathname !== '/ws') {
         socket.write('HTTP/1.1 404 Not Found\r\n\r\n')
         socket.destroy()
         return
       }
       const origin = req.headers.origin
-      if (!isAllowedOrigin(origin, this.allowOrigins)) {
+      if (!isAllowedOrigin(origin, this.allowOrigins, this.localOnly)) {
         socket.write('HTTP/1.1 403 Forbidden\r\n\r\n')
         socket.destroy()
         return
@@ -169,15 +206,15 @@ export class BridgeHub implements BridgeExecutor {
   }
 
   get bridgeUrl(): string {
-    return `ws://${this.host}:${this.boundPort}/ws`
+    return `ws://${formatHost(this.host)}:${this.boundPort}/ws`
   }
 
   get mcpUrl(): string {
-    return `http://${this.host}:${this.boundPort}/mcp`
+    return `http://${formatHost(this.host)}:${this.boundPort}/mcp`
   }
 
   get appUrl(): string | undefined {
-    return this.staticDir ? `http://${this.host}:${this.boundPort}/` : undefined
+    return this.staticDir ? `http://${formatHost(this.host)}:${this.boundPort}/` : undefined
   }
 
   async start(): Promise<void> {
@@ -337,7 +374,15 @@ export class BridgeHub implements BridgeExecutor {
       if (msg.type === 'hello' || msg.type === 'status') {
         const nextId = typeof msg.tabId === 'string' && msg.tabId ? msg.tabId : tabId
         if (nextId !== tabId) {
-          this.tabs.delete(tabId)
+          if (this.tabs.get(tabId)?.socket === ws) this.tabs.delete(tabId)
+          const existing = this.tabs.get(nextId)
+          if (existing && existing.socket !== ws) {
+            try {
+              existing.socket.close()
+            } catch {
+              // Ignore close errors.
+            }
+          }
           tabId = nextId
           entry.info.tabId = tabId
           this.tabs.set(tabId, entry)
@@ -351,7 +396,7 @@ export class BridgeHub implements BridgeExecutor {
       }
       if (msg.type === 'result' && typeof msg.id === 'string') {
         const pending = this.pending.get(msg.id)
-        if (!pending) return
+        if (!pending || pending.tabId !== tabId) return
         clearTimeout(pending.timer)
         this.pending.delete(msg.id)
         entry.info.lastActiveAt = new Date().toISOString()
@@ -363,11 +408,13 @@ export class BridgeHub implements BridgeExecutor {
       }
     })
 
-    ws.on('close', () => this.removeTab(tabId))
-    ws.on('error', () => this.removeTab(tabId))
+    ws.on('close', () => this.removeTab(tabId, ws))
+    ws.on('error', () => this.removeTab(tabId, ws))
   }
 
-  private removeTab(tabId: string) {
+  private removeTab(tabId: string, ws?: WebSocket) {
+    const current = this.tabs.get(tabId)
+    if (ws && current && current.socket !== ws) return
     this.tabs.delete(tabId)
     for (const [id, call] of this.pending) {
       if (call.tabId !== tabId) continue
@@ -380,8 +427,33 @@ export class BridgeHub implements BridgeExecutor {
     }
   }
 
+  private pruneMcpSessions() {
+    const now = Date.now()
+    for (const [id, session] of this.mcpSessions) {
+      if (now - session.lastUsedAt > MCP_SESSION_TTL_MS) {
+        this.mcpSessions.delete(id)
+        void session.transport.close().catch(() => {})
+        void session.server.close().catch(() => {})
+      }
+    }
+    while (this.mcpSessions.size >= MAX_MCP_SESSIONS) {
+      const oldest = this.mcpSessions.keys().next().value
+      if (!oldest) break
+      const session = this.mcpSessions.get(oldest)
+      this.mcpSessions.delete(oldest)
+      if (session) {
+        void session.transport.close().catch(() => {})
+        void session.server.close().catch(() => {})
+      }
+    }
+  }
+
   private async handleHttp(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const url = new URL(req.url ?? '/', `http://${this.host}:${this.boundPort}`)
+    if (!isAllowedHostHeader(req.headers.host, this.host)) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden host.' })
+      return
+    }
+    const url = new URL(req.url ?? '/', `http://${formatHost(this.host)}:${this.boundPort}`)
 
     if (url.pathname === '/health' && req.method === 'GET') {
       sendJson(res, 200, await this.status())
@@ -389,6 +461,19 @@ export class BridgeHub implements BridgeExecutor {
     }
 
     if (url.pathname === '/rpc' && req.method === 'POST') {
+      // Internal loopback RPC is strictly for local non-browser MCP proxies; reject browser CSRF.
+      if (req.headers.origin) {
+        sendJson(res, 403, {
+          ok: false,
+          error: 'Browser cross-origin requests to /rpc are forbidden.',
+        })
+        return
+      }
+      const ct = String(req.headers['content-type'] ?? '').toLowerCase()
+      if (!ct.startsWith('application/json')) {
+        sendJson(res, 415, { ok: false, error: 'Content-Type must be application/json.' })
+        return
+      }
       const body = (await readJsonBody(req)) as Record<string, unknown>
       if (typeof body.name !== 'string') {
         sendJson(res, 400, { ok: false, error: 'Missing tool `name`.' })
@@ -420,15 +505,18 @@ export class BridgeHub implements BridgeExecutor {
 
   private async handleMcpHttp(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const origin = req.headers.origin
-    if (origin && !isAllowedOrigin(origin, this.allowOrigins)) {
+    if (origin && !isAllowedOrigin(origin, this.allowOrigins, this.localOnly)) {
       sendJson(res, 403, { error: 'Forbidden origin.' })
       return
     }
     if (origin) {
       res.setHeader('access-control-allow-origin', origin)
       res.setHeader('access-control-allow-methods', 'GET, POST, DELETE, OPTIONS')
-      res.setHeader('access-control-allow-headers', 'content-type, accept, mcp-session-id')
-      res.setHeader('access-control-expose-headers', 'mcp-session-id')
+      res.setHeader(
+        'access-control-allow-headers',
+        'content-type, accept, mcp-session-id, mcp-protocol-version',
+      )
+      res.setHeader('access-control-expose-headers', 'mcp-session-id, mcp-protocol-version')
     }
     if (req.method === 'OPTIONS') {
       res.writeHead(204)
@@ -449,6 +537,7 @@ export class BridgeHub implements BridgeExecutor {
         })
         return
       }
+      existing.lastUsedAt = Date.now()
       await existing.transport.handleRequest(req, res)
       return
     }
@@ -462,11 +551,14 @@ export class BridgeHub implements BridgeExecutor {
       return
     }
 
+    this.pruneMcpSessions()
+    let initialized = false
     const mcpServer = createOpenPianoMcpServer(this)
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: () => randomUUID(),
       onsessioninitialized: (id) => {
-        this.mcpSessions.set(id, { server: mcpServer, transport })
+        initialized = true
+        this.mcpSessions.set(id, { server: mcpServer, transport, lastUsedAt: Date.now() })
       },
     })
     transport.onclose = () => {
@@ -474,16 +566,30 @@ export class BridgeHub implements BridgeExecutor {
       void mcpServer.close().catch(() => {})
     }
     await mcpServer.connect(transport)
-    await transport.handleRequest(req, res)
+    try {
+      await transport.handleRequest(req, res)
+    } finally {
+      if (!initialized) {
+        await transport.close().catch(() => {})
+        await mcpServer.close().catch(() => {})
+      }
+    }
   }
 
   private serveStatic(pathname: string, headOnly: boolean, res: ServerResponse) {
     if (!this.staticDir) return
-    const decoded = decodeURIComponent(pathname)
+    let decoded: string
+    try {
+      decoded = decodeURIComponent(pathname)
+    } catch {
+      sendJson(res, 400, { error: 'Malformed URL encoding.' })
+      return
+    }
     const rel = decoded === '/' ? 'index.html' : decoded.replace(/^\/+/, '')
     const full = resolve(this.staticDir, rel)
-    // Prevent path traversal outside dist/.
-    if (!full.startsWith(this.staticDir + '/') && full !== this.staticDir) {
+    const relPath = relative(this.staticDir, full)
+    // Prevent path traversal outside dist/ on both POSIX and Windows.
+    if (relPath.startsWith('..') || isAbsolute(relPath)) {
       sendJson(res, 403, { error: 'Forbidden.' })
       return
     }
@@ -492,6 +598,10 @@ export class BridgeHub implements BridgeExecutor {
       const st = statSync(filePath)
       if (st.isDirectory()) filePath = join(filePath, 'index.html')
       const finalStat = statSync(filePath)
+      if (!finalStat.isFile()) {
+        sendJson(res, 404, { error: 'File not found.' })
+        return
+      }
       const mime = MIME_TYPES[extname(filePath).toLowerCase()] ?? 'application/octet-stream'
       res.writeHead(200, {
         'content-type': mime,
@@ -501,7 +611,12 @@ export class BridgeHub implements BridgeExecutor {
         res.end()
         return
       }
-      createReadStream(filePath).pipe(res)
+      const stream = createReadStream(filePath)
+      stream.on('error', () => {
+        if (!res.headersSent) sendJson(res, 500, { error: 'Could not read static file.' })
+        else res.destroy()
+      })
+      stream.pipe(res)
     } catch {
       sendJson(res, 404, { error: 'File not found.' })
     }

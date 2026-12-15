@@ -4,12 +4,16 @@ import { BridgeHub } from './bridge-hub'
 import type { BridgeHubOptions } from './bridge-hub'
 import type { BridgeExecutor, BridgeStatus } from './bridge-types'
 
+function formatHost(host: string): string {
+  return host.includes(':') && !host.startsWith('[') ? `[${host}]` : host
+}
+
 /** HTTP client that forwards tool calls to an already-running local OpenPiano BridgeHub. */
 export class RemoteBridgeClient implements BridgeExecutor {
   private readonly baseUrl: string
 
   constructor(host = '127.0.0.1', port = DEFAULT_MCP_BRIDGE_PORT) {
-    this.baseUrl = `http://${host}:${port}`
+    this.baseUrl = `http://${formatHost(host)}:${port}`
   }
 
   async status(): Promise<BridgeStatus> {

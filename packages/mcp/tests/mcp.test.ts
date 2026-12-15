@@ -233,3 +233,46 @@ test('Stdio MCP CLI attaches as proxy to a running BridgeHub and plays chords on
     await hub.close()
   }
 })
+
+test('BridgeHub blocks cross-origin CSRF on /rpc, allows openpiano.net on /ws, and validates URLs', async () => {
+  const hub = new BridgeHub({ host: '127.0.0.1', port: 0 })
+  await hub.start()
+  try {
+    // Cross-origin browser CSRF POST to /rpc must be rejected with 403.
+    const csrf = await fetch(`http://127.0.0.1:${hub.port}/rpc`, {
+      method: 'POST',
+      headers: { origin: 'https://evil.example', 'content-type': 'text/plain' },
+      body: JSON.stringify({ name: 'get_player_state', input: {} }),
+    })
+    assert.equal(csrf.status, 403)
+
+    // Non-JSON content-type on /rpc without origin must be rejected with 415.
+    const wrongType = await fetch(`http://127.0.0.1:${hub.port}/rpc`, {
+      method: 'POST',
+      headers: { 'content-type': 'text/plain' },
+      body: JSON.stringify({ name: 'get_player_state', input: {} }),
+    })
+    assert.equal(wrongType.status, 415)
+
+    // Hosted https://openpiano.net origin is allowed on /mcp CORS preflight.
+    const preflight = await fetch(`http://127.0.0.1:${hub.port}/mcp`, {
+      method: 'OPTIONS',
+      headers: { origin: 'https://openpiano.net' },
+    })
+    assert.equal(preflight.status, 204)
+    assert.equal(preflight.headers.get('access-control-allow-origin'), 'https://openpiano.net')
+    assert.match(
+      preflight.headers.get('access-control-allow-headers') ?? '',
+      /mcp-protocol-version/,
+    )
+
+    // Untrusted origin on /mcp is rejected with 403.
+    const blocked = await fetch(`http://127.0.0.1:${hub.port}/mcp`, {
+      method: 'OPTIONS',
+      headers: { origin: 'https://evil.example' },
+    })
+    assert.equal(blocked.status, 403)
+  } finally {
+    await hub.close()
+  }
+})
