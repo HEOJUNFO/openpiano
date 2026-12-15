@@ -1,7 +1,6 @@
 import type { MidiScore, Piece } from '@openpiano/score'
 import type { View } from '@openpiano/motion'
 import { labels } from '@openpiano/motion'
-import { imageUrl } from '@openpiano/stage'
 import { button, el, input, labelTime } from './dom'
 
 export interface Chrome {
@@ -40,7 +39,6 @@ export interface Chrome {
 /** Manages HUD chrome, idle auto-hide, notifications, and metadata labels. */
 export function createChrome(onResize: () => void, onCloseManualPanels?: () => void): Chrome {
   const player = el('player')
-  const screen = el('screen')
   const busy = el('busy')
   const play = button('play')
   const motionReduced = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -249,10 +247,6 @@ export function createChrome(onResize: () => void, onCloseManualPanels?: () => v
       el('angleName').textContent = labels[view]
       button('camera').title = 'Camera: ' + labels[view] + ' (C)'
       button('camera').setAttribute('aria-label', 'Camera: ' + labels[view])
-      screen.style.setProperty(
-        '--poster',
-        'url("' + imageUrl(view === 'auto' ? 'treble' : view) + '")',
-      )
     },
     setSpeed(speed: number) {
       el('rateName').textContent = speed + '×'

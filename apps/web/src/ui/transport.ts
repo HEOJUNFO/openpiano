@@ -151,7 +151,6 @@ export function createRadioGroup<T extends string>(
       if (src) {
         const thumb = new Image()
         thumb.alt = ''
-        thumb.loading = 'lazy'
         thumb.decoding = 'async'
         thumb.dataset.src = src
         b.append(thumb)

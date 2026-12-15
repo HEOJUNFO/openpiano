@@ -288,3 +288,87 @@ th {
 .footer-links a:hover {
   color: var(--amber);
 }
+
+@media (max-width: 640px) {
+  .header-inner {
+    padding: 12px 16px;
+    gap: 10px 14px;
+  }
+
+  .brand {
+    font-size: 19px;
+    gap: 8px;
+  }
+
+  .brand img {
+    width: 24px;
+    height: 24px;
+  }
+
+  .nav {
+    width: 100%;
+    gap: 14px;
+    font-size: 13px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    justify-content: space-between;
+  }
+
+  .nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .nav a {
+    white-space: nowrap;
+  }
+
+  .nav .cta {
+    padding: 5px 11px;
+    font-size: 12.5px;
+    flex-shrink: 0;
+  }
+
+  main {
+    padding: 32px 16px 56px;
+  }
+
+  .lead {
+    font-size: 16px;
+    margin-bottom: 28px;
+  }
+
+  h2 {
+    font-size: 22px;
+    margin: 34px 0 12px;
+    padding-top: 20px;
+  }
+
+  table {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    max-width: 100%;
+    font-size: 13.5px;
+  }
+
+  th,
+  td {
+    padding: 9px 10px;
+  }
+
+  pre {
+    padding: 14px;
+    font-size: 13px;
+  }
+
+  code,
+  li,
+  a {
+    overflow-wrap: anywhere;
+  }
+
+  .site-footer {
+    padding: 24px 16px 36px;
+  }
+}

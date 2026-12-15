@@ -292,7 +292,7 @@ header > * {
     0 1px 12px #0009;
   transition: opacity 0.5s ease-out;
 }
-/* The mark is an open-top trio of piano keys with two brass sharps. */
+/* The mark is a minimal trio of piano keys. */
 .mark {
   flex: none;
   width: 24px;
@@ -1077,6 +1077,8 @@ p {
 dialog {
   padding: 24px 24px 20px;
   width: min(420px, calc(100vw - 36px));
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
   background: var(--glass-dialog);
   overflow-wrap: anywhere;
 }
@@ -1224,12 +1226,14 @@ footer {
   padding-top: 14px;
   border-top: 1px solid var(--hairline);
   display: flex;
-  gap: 18px;
+  flex-wrap: wrap;
+  gap: 10px 16px;
 }
 footer a {
   font-size: 12.5px;
   color: var(--dim);
   text-decoration: none;
+  white-space: nowrap;
   transition: color 0.2s;
 }
 footer a:hover {
@@ -1368,12 +1372,12 @@ progress::-moz-progress-bar {
     display: none;
   }
   .pill {
-    width: 36px;
-    min-height: 36px;
+    width: 40px;
+    min-height: 40px;
     padding: 0;
   }
   .pop {
-    width: min(304px, calc(100vw - 36px));
+    width: min(320px, calc(100vw - 36px));
   }
   #play {
     width: 46px;
@@ -1425,13 +1429,10 @@ progress::-moz-progress-bar {
   #player:not(.wide) #screen::before {
     content: '';
     position: absolute;
-    inset: -35% -15%;
+    inset: -28% -10%;
     z-index: -1;
-    background: var(--poster) center/cover no-repeat;
-    filter: blur(45px);
-    opacity: 0.3;
+    background: radial-gradient(ellipse 88% 60% at 50% 50%, #e5c3931c, transparent 74%);
     pointer-events: none;
-    mask-image: linear-gradient(transparent, black 30%, black 67%, transparent);
   }
   #player:not(.wide) #scene {
     width: 100%;
@@ -1461,6 +1462,7 @@ progress::-moz-progress-bar {
     left: 12px;
     right: 12px;
     bottom: max(12px, env(safe-area-inset-bottom));
+    margin-inline: auto;
     width: auto;
     max-width: 480px;
     height: min(560px, 100dvh - 84px);
@@ -1497,6 +1499,9 @@ progress::-moz-progress-bar {
   #player .timeline {
     flex: none;
     width: min(100%, 580px);
+  }
+  #player .track {
+    height: 34px;
   }
   #player .timeline time {
     display: block;
@@ -1537,7 +1542,9 @@ progress::-moz-progress-bar {
   #player .pop.up {
     left: 0;
     right: 0;
-    bottom: calc(100% + 8px);
+    bottom: calc(100% + 10px);
+    width: 100%;
+    max-width: 420px;
     margin-inline: auto;
   }
   #player .sound {
@@ -1556,8 +1563,28 @@ progress::-moz-progress-bar {
   }
   #player #notice {
     bottom: auto;
-    top: 12%;
+    top: max(64px, calc(env(safe-area-inset-top) + 54px));
     width: max-content;
+    max-width: calc(100vw - 32px);
+  }
+}
+/* Comfortable 2-column camera grid and 3x2 speed pills on narrow phones. */
+@media (max-width: 420px) {
+  #angles {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+  .segments {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .agent-badge {
+    padding: 0 10px 0 9px;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .agent-bar {
+    gap: 6px;
   }
 }
 /* A phone has no space for the volume slider. The mute button stays. */
