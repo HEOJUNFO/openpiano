@@ -52,6 +52,6 @@ def write_geometry(parts):
     raw=struct.pack('<II',len(pos),len(indices))
     raw+=pos.T.tobytes()+ids.T.tobytes()+delta.astype('<i4').tobytes()
     (OUT / "piano.dat").write_bytes(gzip.compress(raw,compresslevel=6,mtime=0))
-    path = ROOT / "src" / "instrument"
+    path = ROOT / "packages" / "motion" / "src" / "data"
     path.mkdir(exist_ok=True,parents=True)
     (path / "keys.json").write_text('[\n  ' + ',\n  '.join(json.dumps(k) for k in keys())+'\n]\n')

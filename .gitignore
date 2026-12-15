@@ -1,6 +1,8 @@
 /.work/
 node_modules/
 dist/
+dist-types/
+*.tsbuildinfo
 *.log
 .DS_Store
 *.blend[0-9]*

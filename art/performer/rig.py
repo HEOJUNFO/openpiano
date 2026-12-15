@@ -142,7 +142,7 @@ def write():
     raw += np.rint(features*255).astype('u1').tobytes()+f.astype('<u2').tobytes()
     (ROOT/'public/stage/hand.dat').write_bytes(gzip.compress(raw,mtime=0))
     # The solver uses the same bone lengths as the skinned surface.
-    target = ROOT/'src/motion'
+    target = ROOT/'packages/motion/src/data'
     target.mkdir(exist_ok=True)
     (target/'rig.json').write_text('[\n  '+',\n  '.join(json.dumps(c.tolist())
         for c in (chain*scale).round(4))+'\n]\n')

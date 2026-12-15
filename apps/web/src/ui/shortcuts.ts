@@ -1,0 +1,110 @@
+import { labels } from '@openpiano/motion'
+import type { View } from '@openpiano/motion'
+import type { PlayerController } from '../app/player'
+import type { Chrome } from './chrome'
+import { button, el, input } from './dom'
+import type { Library } from './library'
+
+export interface ShortcutDeps {
+  player: PlayerController
+  chrome: Chrome
+  library: Library
+  selectCamera: (view: View) => void
+}
+
+/** Bind keyboard shortcuts for playback, navigation, camera switching, and display modes. */
+export function bindShortcuts({ player, chrome, library, selectCamera }: ShortcutDeps) {
+  document.addEventListener('keydown', (e) => {
+    if (e.metaKey || e.altKey || e.ctrlKey || document.querySelector('dialog[open]')) return
+    chrome.show()
+    if (e.target instanceof HTMLInputElement && e.key !== ' ') return
+    if (
+      e.target instanceof HTMLButtonElement &&
+      e.target.matches(':focus-visible') &&
+      (e.key === ' ' || e.key === 'Enter')
+    ) {
+      return
+    }
+    const key = e.key.toLowerCase()
+    if (e.key === ' ') {
+      e.preventDefault()
+      void player.toggle()
+    } else if (e.key === 'Escape') {
+      library.close()
+      if (!document.fullscreenElement && chrome.isFullscreen) chrome.setFullscreen(false)
+    } else if (e.key === 'Home') {
+      player.seek(0)
+    } else if (e.key === 'ArrowLeft') {
+      player.seek(player.piano.time - 5)
+    } else if (e.key === 'ArrowRight') {
+      player.seek(player.piano.time + 5)
+    } else if (key === 'm') {
+      button('mute').click()
+    } else if (key === 'f') {
+      button('full').click()
+    } else if (key === 'w') {
+      button('frame').click()
+    } else if (key === 'h') {
+      button('hands').click()
+    } else if (key === 'l') {
+      // The search field gets focus. The letter must not enter the search box.
+      e.preventDefault()
+      library.toggle()
+    } else if (key === 'n') {
+      player.step(1)
+    } else if (key === 'p') {
+      player.step(-1)
+    } else if (key === 'c') {
+      const all = Object.keys(labels) as View[]
+      const next = all[(all.indexOf(player.view) + 1) % all.length]
+      selectCamera(next)
+      // A small window hides the camera label in the bar; announce it via toast.
+      if (el('cameras').hidden) chrome.notify('Camera: ' + labels[next], 1400)
+    }
+  })
+}
+
+export interface FileDropDeps {
+  player: PlayerController
+  chrome: Chrome
+  detailsDialog: HTMLDialogElement
+  movieDialog: HTMLDialogElement
+}
+
+/** Wire local MIDI file selection and drag-and-drop onto the window. */
+export function bindFileDrop({ player, chrome, detailsDialog, movieDialog }: FileDropDeps) {
+  const fileInput = input('file')
+  const browse = () => {
+    detailsDialog.close()
+    fileInput.click()
+  }
+  button('open').onclick = browse
+  document.querySelector<HTMLButtonElement>('[data-open]')!.onclick = browse
+  fileInput.onchange = () => {
+    const file = fileInput.files?.[0]
+    fileInput.value = ''
+    if (file) void player.load(file)
+  }
+
+  document.addEventListener('dragover', (event) => {
+    event.preventDefault()
+    if (!player.rendering && event.dataTransfer?.types.includes('Files')) {
+      event.dataTransfer.dropEffect = 'copy'
+      el('drop').hidden = false
+    }
+  })
+  document.addEventListener('dragleave', (event) => {
+    if (!event.relatedTarget) el('drop').hidden = true
+  })
+  document.addEventListener('drop', (event) => {
+    event.preventDefault()
+    el('drop').hidden = true
+    if (player.rendering) return
+    const files = event.dataTransfer?.files
+    if (!files?.length) return
+    if (files.length !== 1) return chrome.notify('Drop one MIDI file at a time.')
+    detailsDialog.close()
+    movieDialog.close()
+    void player.load(files[0])
+  })
+}

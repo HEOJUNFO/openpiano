@@ -1,30 +1,29 @@
 {
-  "name": "pianist",
+  "name": "openpiano",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview",
-    "test": "node --import tsx --test 'tests/**/*.test.ts'",
-    "test:browser": "npm run build && node tests/browser/smoke.mjs",
-    "check": "tsc --noEmit"
+  "packageManager": "pnpm@10.8.0",
+  "engines": {
+    "node": ">=22.12.0"
   },
-  "dependencies": {
-    "@fontsource-variable/dm-sans": "^5.3.1",
-    "@fontsource-variable/newsreader": "^5.3.1",
-    "lucide": "^1.91.0",
-    "mediabunny": "^1.66.7",
-    "three": "^0.187.0"
+  "scripts": {
+    "dev": "pnpm --filter @openpiano/web dev",
+    "build": "pnpm check && pnpm --filter @openpiano/web build",
+    "preview": "pnpm --filter @openpiano/web preview",
+    "check": "tsc -b && tsc -p tsconfig.tests.json --noEmit",
+    "test": "pnpm -r --if-present test",
+    "test:browser": "pnpm build && node tests/browser/smoke.mjs",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
-    "@types/node": "^26.6.12",
-    "@types/three": "^0.187.0",
-    "playwright": "^1.66.0",
-    "prettier": "^3.10.2",
-    "tsx": "^4.23.16",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.2"
+    "@openpiano/score": "workspace:*",
+    "@types/node": "catalog:",
+    "playwright": "catalog:",
+    "prettier": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:"
   }
 }

@@ -1,0 +1,372 @@
+import type { LoadReport, PlayerPort } from '@openpiano/agent'
+import { Piano } from '@openpiano/audio'
+import type { View } from '@openpiano/motion'
+import { pieceUrl } from '@openpiano/score'
+import type { MidiScore, Piece, PlayedNote } from '@openpiano/score'
+import { createStage } from '@openpiano/stage'
+import type { Stage } from '@openpiano/stage'
+import type { Chrome } from '../ui/chrome'
+import type { Timeline } from '../ui/transport'
+import type { WorkerResponse } from '../workers/read.worker'
+
+export interface PlayerDeps {
+  canvas: HTMLCanvasElement
+  pieces: readonly Piece[]
+  chrome: Chrome
+  timeline: Timeline
+  onPieceChange: (piece?: Piece) => void
+}
+
+/** Coordinates audio playback, 3D stage rendering, worker score loading, and agent control. */
+export class PlayerController {
+  readonly piano = new Piano()
+  readonly canvas: HTMLCanvasElement
+  private readonly pieces: readonly Piece[]
+  private readonly chrome: Chrome
+  private readonly timeline: Timeline
+  private readonly onPieceChange: (piece?: Piece) => void
+  private readonly stageReady: Promise<Stage>
+
+  private stageInstance: Stage | undefined
+  private scoreData: MidiScore | undefined
+  private currentPiece: Piece | undefined
+  private scoreLabel = ''
+  private scoreComposer = ''
+  private currentView: View
+  private handsVisible = true
+  private isPlaying = false
+  private isRendering = false
+  private isLoading = false
+  private autoStarting = false
+  private loadToken = 0
+  private animationFrame = 0
+  private playbackSeq = 0
+  private activeWorker: Worker | undefined
+  private lastVolume = 0.85
+
+  constructor(deps: PlayerDeps) {
+    this.canvas = deps.canvas
+    this.pieces = deps.pieces
+    this.chrome = deps.chrome
+    this.timeline = deps.timeline
+    this.onPieceChange = deps.onPieceChange
+    this.currentView = deps.chrome.motionReduced ? 'treble' : 'auto'
+
+    this.chrome.setCamera(this.currentView)
+    this.chrome.setSpeed(this.piano.speed)
+    this.chrome.setVolume(this.piano.volume)
+    this.chrome.setHands(this.handsVisible)
+
+    this.stageReady = createStage(this.canvas)
+    this.stageReady
+      .then((stage) => {
+        this.stageInstance = stage
+        stage.showHands(this.handsVisible)
+        this.resize()
+        stage.ready
+          .then(() => this.draw())
+          .catch(() => this.chrome.notify('Some cameras could not load. Reload to try again.'))
+      })
+      .catch(() => {
+        this.chrome.setStatus()
+        this.chrome.notify(
+          'The piano needs WebGL 2. Enable hardware acceleration and reload.',
+          30000,
+        )
+      })
+
+    new ResizeObserver(() => this.resize()).observe(this.canvas)
+  }
+
+  get stage(): Stage | undefined {
+    return this.stageInstance
+  }
+  get score(): MidiScore | undefined {
+    return this.scoreData
+  }
+  get piece(): Piece | undefined {
+    return this.currentPiece
+  }
+  get label(): string {
+    return this.scoreLabel
+  }
+  get view(): View {
+    return this.currentView
+  }
+  get playing(): boolean {
+    return this.isPlaying
+  }
+  get rendering(): boolean {
+    return this.isRendering
+  }
+  get handsShown(): boolean {
+    return this.handsVisible
+  }
+
+  setRendering(active: boolean) {
+    this.isRendering = active
+    if (!active) this.resize()
+  }
+
+  setView(view: View) {
+    this.currentView = view
+    this.chrome.setCamera(view)
+    this.draw()
+  }
+
+  setSpeed(speed: number) {
+    this.piano.speed = speed
+    this.chrome.setSpeed(speed)
+  }
+
+  setVolume(level: number) {
+    if (level > 0) this.lastVolume = level
+    this.piano.volume = level
+    this.chrome.setVolume(level)
+  }
+
+  toggleMute() {
+    this.setVolume(this.piano.volume ? 0 : this.lastVolume)
+  }
+
+  setHandsShown(shown: boolean) {
+    this.handsVisible = shown
+    this.stageInstance?.showHands(shown)
+    this.chrome.setHands(shown)
+    this.draw()
+  }
+
+  draw(t = this.piano.time) {
+    if (!this.stageInstance || !this.scoreData || this.isRendering) return
+    this.stageInstance.frame(t, this.currentView)
+    this.timeline.setTime(t)
+  }
+
+  resize() {
+    if (!this.stageInstance || this.isRendering) return
+    const width = Math.min(
+      1920,
+      Math.max(720, Math.round((this.canvas.clientWidth * devicePixelRatio) / 16) * 16),
+    )
+    this.stageInstance.size(width, (width * 9) / 16)
+    this.draw()
+  }
+
+  stop() {
+    this.playbackSeq++
+    this.piano.pause()
+    cancelAnimationFrame(this.animationFrame)
+    this.setPlaying(false)
+  }
+
+  async toggle() {
+    if (this.isRendering || this.isLoading || !this.scoreData || !this.stageInstance) return
+    if (this.isPlaying) {
+      this.stop()
+      this.chrome.setStatus()
+      return
+    }
+    const seq = ++this.playbackSeq
+    this.setPlaying(true)
+    try {
+      await this.piano.play()
+      if (this.isPlaying && seq === this.playbackSeq) {
+        this.chrome.setStatus()
+        this.tick()
+      }
+    } catch (err) {
+      if (seq !== this.playbackSeq) return
+      this.stop()
+      this.chrome.setStatus()
+      this.chrome.notify(
+        err instanceof Error ? err.message : 'This browser could not play the audio.',
+      )
+    }
+  }
+
+  seek(seconds: number) {
+    if (!this.scoreData || this.isRendering || this.isLoading) return
+    this.piano.seek(seconds)
+    this.draw()
+  }
+
+  /** Go to the next or previous piece in the library while preserving play state. */
+  step(direction: 1 | -1) {
+    if (this.isRendering) return
+    // The first press of the previous button returns to the start of the piece.
+    if (direction < 0 && this.piano.time > 3 && !this.isLoading) {
+      this.seek(0)
+      return
+    }
+    const index = this.currentPiece ? this.pieces.indexOf(this.currentPiece) : direction > 0 ? -1 : 0
+    const next = this.pieces[(index + direction + this.pieces.length) % this.pieces.length]
+    void this.load(next, this.isPlaying || this.autoStarting)
+  }
+
+  /** Load a user MIDI file or built-in piece. `credit` is the composer for a non-library score. */
+  async load(source: File | Piece, start = false, credit = ''): Promise<LoadReport> {
+    if (this.isRendering) {
+      return { error: 'The player makes a video now. Try again later.', warnings: [] }
+    }
+    const replaced: LoadReport = { error: 'A newer score replaced this score.', warnings: [] }
+    const seq = ++this.loadToken
+    const piece = source instanceof File ? undefined : source
+    this.autoStarting = start
+    this.chrome.clearNotice()
+    this.terminateWorker()
+    this.stop()
+    this.isLoading = true
+    this.chrome.setLoading(true, !!this.scoreData)
+    this.chrome.setStatus(this.scoreData ? 'Reading the score' : 'Preparing the piano')
+
+    let loaded = false
+    let fault = ''
+    const warnings: string[] = []
+    try {
+      const bytes = await this.readSourceBytes(source)
+      if (seq !== this.loadToken) return replaced
+      const name = source instanceof File ? source.name : source.path
+      const [result, stage] = await Promise.all([this.parseInWorker(bytes, name), this.stageReady])
+      if (seq !== this.loadToken) return replaced
+
+      this.stageInstance = stage
+      this.scoreData = result.score
+      // The catalogue has a better title than the file of a built-in piece.
+      if (piece) this.scoreData.title = piece.title
+      this.currentPiece = piece
+      this.onPieceChange(piece)
+      stage.setNotes(result.notes)
+      this.piano.load(this.scoreData)
+      this.timeline.load(this.scoreData)
+
+      const title = this.scoreData.title || (source instanceof File && source.name) || 'Piano'
+      const composer = piece?.composer ?? credit
+      this.scoreComposer = composer
+      warnings.push(...this.scoreData.warnings)
+      if (result.skipped) {
+        warnings.push(
+          result.skipped === 1
+            ? 'The hands do not play 1 note that shares a key, is out of reach, or comes too fast. The audio includes it.'
+            : `The hands do not play ${result.skipped} notes that share a key, are out of reach, or come too fast. The audio includes them.`,
+        )
+      }
+      this.scoreLabel = this.chrome.showScoreDetails({
+        score: this.scoreData,
+        title,
+        composer,
+        piece,
+        warnings,
+      })
+      // A built-in piece shows its warnings only in the score details.
+      if (warnings.length && !piece) this.chrome.notify(warnings.join(' '), 9000)
+      this.chrome.setPending(false)
+      this.resize()
+      this.chrome.setStatus()
+      loaded = true
+      void this.piano.prepare().catch((err) => {
+        if (seq === this.loadToken) {
+          this.chrome.notify(
+            err instanceof Error ? err.message : 'The piano sounds could not load.',
+          )
+        }
+      })
+    } catch (err) {
+      if (seq !== this.loadToken) return replaced
+      this.chrome.setStatus()
+      fault = err instanceof Error ? err.message : 'This file could not load. Choose a MIDI file.'
+      this.chrome.notify(fault)
+    } finally {
+      if (seq === this.loadToken) {
+        this.terminateWorker()
+        this.isLoading = false
+        this.autoStarting = false
+        this.chrome.setLoading(false, !!this.scoreData)
+      }
+    }
+    if (loaded && start && seq === this.loadToken && !this.isPlaying) void this.toggle()
+    return fault ? { error: fault, warnings } : { warnings }
+  }
+
+  /** Start playback for an AI agent. Returns false when the browser holds audio until user gesture. */
+  async beginForAgent(): Promise<boolean> {
+    if (!this.scoreData || this.isRendering || this.isLoading) return false
+    if (!this.isPlaying) void this.toggle()
+    const start = performance.now()
+    // The first play also loads the piano sounds. Give that load more time than the audio clock.
+    while (this.isPlaying && !this.piano.playing && performance.now() - start < 30000) {
+      if (!this.piano.audible && performance.now() - start > 1500) break
+      await new Promise((resolve) => setTimeout(resolve, 40))
+    }
+    if (this.isPlaying && this.piano.playing) return true
+    if (this.isPlaying) {
+      this.stop()
+      this.chrome.setStatus()
+      this.chrome.notify('An agent sent this music. Select Play to hear it.', 12000)
+    }
+    return false
+  }
+
+  /** Expose the Clean Architecture port consumed by `@openpiano/agent`. */
+  toAgentPort(): PlayerPort {
+    return {
+      pieces: this.pieces,
+      load: (source, composer) => this.load(source, false, composer),
+      play: () => this.beginForAgent(),
+      pause: () => {
+        if (this.isPlaying) this.stop()
+      },
+      seek: (seconds) => this.seek(seconds),
+      state: () => ({
+        title: this.scoreData?.title ?? '',
+        composer: this.scoreComposer,
+        duration: this.scoreData?.duration ?? 0,
+        position: this.scoreData ? this.piano.time : 0,
+        playing: this.isPlaying,
+        notes: this.scoreData?.notes.length ?? 0,
+      }),
+    }
+  }
+
+  private setPlaying(value: boolean) {
+    this.isPlaying = value
+    this.chrome.setPlaying(value)
+  }
+
+  private tick() {
+    if (!this.isPlaying || this.isRendering) return
+    // Sample the audio clock on each display refresh, including slow replay.
+    this.draw(this.piano.time)
+    if (this.piano.playing) this.animationFrame = requestAnimationFrame(() => this.tick())
+    else this.stop()
+  }
+
+  private terminateWorker() {
+    this.activeWorker?.terminate()
+    this.activeWorker = undefined
+  }
+
+  private async readSourceBytes(source: File | Piece): Promise<ArrayBuffer> {
+    if (source instanceof File) return source.arrayBuffer()
+    const response = await fetch(pieceUrl(source))
+    if (!response.ok) throw Error('This piece could not load. Try again.')
+    return response.arrayBuffer()
+  }
+
+  private parseInWorker(
+    bytes: ArrayBuffer,
+    name: string,
+  ): Promise<{ score: MidiScore; notes: PlayedNote[]; skipped: number }> {
+    const worker = (this.activeWorker = new Worker(
+      new URL('../workers/read.worker.ts', import.meta.url),
+      { type: 'module' },
+    ))
+    return new Promise((resolve, reject) => {
+      worker.onerror = () => reject(Error('Cannot read the score. Try a different MIDI file.'))
+      worker.onmessage = ({ data }: MessageEvent<WorkerResponse>) => {
+        if ('error' in data) reject(Error(data.error))
+        else resolve(data)
+      }
+      worker.postMessage({ bytes, name }, [bytes])
+    })
+  }
+}

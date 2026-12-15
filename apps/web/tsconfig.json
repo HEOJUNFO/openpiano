@@ -1,0 +1,18 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "dist-types",
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": ["vite/client", "node"]
+  },
+  "references": [
+    { "path": "../../packages/score" },
+    { "path": "../../packages/fingering" },
+    { "path": "../../packages/motion" },
+    { "path": "../../packages/audio" },
+    { "path": "../../packages/stage" },
+    { "path": "../../packages/agent" }
+  ],
+  "include": ["src/**/*.ts", "vite.config.ts"]
+}

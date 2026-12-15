@@ -1,0 +1,203 @@
+import type { MidiScore, Piece } from '@openpiano/score'
+import type { View } from '@openpiano/motion'
+import { labels } from '@openpiano/motion'
+import { imageUrl } from '@openpiano/stage'
+import { button, el, input, labelTime } from './dom'
+
+export interface Chrome {
+  readonly motionReduced: boolean
+  readonly isFullscreen: boolean
+  readonly isCinemaFrame: boolean
+  show(): void
+  setStatus(message?: string): void
+  notify(message: string, duration?: number): void
+  clearNotice(): void
+  setPlaying(playing: boolean): void
+  setLoading(loading: boolean, hasScore: boolean): void
+  setPending(pending: boolean): void
+  setBooted(): void
+  setCamera(view: View): void
+  setSpeed(speed: number): void
+  setVolume(level: number): void
+  setHands(shown: boolean): void
+  setFullscreen(enabled: boolean): void
+  setCinemaFrame(wide: boolean): void
+  showPieceName(title: string, composer?: string): void
+  showScoreDetails(info: {
+    score: MidiScore
+    title: string
+    composer: string
+    piece?: Piece
+    warnings: readonly string[]
+  }): string
+}
+
+/** Manages HUD chrome, idle auto-hide, notifications, and metadata labels. */
+export function createChrome(onResize: () => void): Chrome {
+  const player = el('player')
+  const screen = el('screen')
+  const busy = el('busy')
+  const play = button('play')
+  const motionReduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const portrait = matchMedia('(orientation: portrait) and (min-height: 541px)')
+
+  let playing = false
+  let idleTimer = 0
+  let noticeTimer = 0
+
+  function show() {
+    player.classList.remove('quiet')
+    clearTimeout(idleTimer)
+    if (playing && !motionReduced) {
+      idleTimer = window.setTimeout(() => {
+        if (portrait.matches && !player.classList.contains('wide')) return
+        if (
+          !document.querySelector(
+            '.pop:not([hidden]),dialog[open],:focus-visible,.chrome button:hover,input:hover',
+          )
+        ) {
+          player.classList.add('quiet')
+        }
+      }, 2800)
+    }
+  }
+
+  portrait.addEventListener('change', show)
+  for (const name of ['pointermove', 'pointerdown', 'focusin']) {
+    document.addEventListener(name, show, { passive: true })
+  }
+
+  function showPieceName(title: string, composer = '') {
+    el('title').textContent = title
+    el('composer').textContent = composer
+    el('composer').hidden = !composer
+    // A long title gets a smaller size in the portrait layout.
+    el('score').classList.toggle('long', title.length > 28)
+  }
+
+  function setFullscreen(enabled: boolean) {
+    player.classList.toggle('wide', enabled)
+    const text = enabled ? 'Exit full screen' : 'Full screen'
+    button('full').title = text + ' (F)'
+    button('full').setAttribute('aria-label', text)
+    show()
+    onResize()
+  }
+
+  function setCinemaFrame(wide: boolean) {
+    player.classList.toggle('cinema', wide)
+    const text = wide ? 'Full height' : 'Wide frame 21:9'
+    button('frame').title = text + ' (W)'
+    button('frame').setAttribute('aria-label', text)
+    button('frame').setAttribute('aria-pressed', String(wide))
+    show()
+    onResize()
+  }
+
+  return {
+    motionReduced,
+    get isFullscreen() {
+      return player.classList.contains('wide')
+    },
+    get isCinemaFrame() {
+      return player.classList.contains('cinema')
+    },
+    show,
+    setStatus(message = '') {
+      el('status').textContent = message
+      busy.hidden = !message
+    },
+    notify(message: string, duration = 5000) {
+      clearTimeout(noticeTimer)
+      el('notice').hidden = false
+      el('notice').textContent = message
+      noticeTimer = window.setTimeout(() => {
+        el('notice').hidden = true
+      }, duration)
+    },
+    clearNotice() {
+      clearTimeout(noticeTimer)
+      el('notice').hidden = true
+    },
+    setPlaying(value: boolean) {
+      playing = value
+      player.classList.toggle('playing', value)
+      show()
+      play.title = value ? 'Pause (Space)' : 'Play (Space)'
+      play.setAttribute('aria-label', value ? 'Pause' : 'Play')
+    },
+    setLoading(loading: boolean, hasScore: boolean) {
+      play.disabled = button('export').disabled = loading || !hasScore
+    },
+    setPending(pending: boolean) {
+      player.classList.toggle('pending', pending)
+    },
+    setBooted() {
+      player.classList.remove('boot')
+    },
+    setCamera(view: View) {
+      el('angleName').textContent = labels[view]
+      button('camera').title = 'Camera: ' + labels[view] + ' (C)'
+      button('camera').setAttribute('aria-label', 'Camera: ' + labels[view])
+      screen.style.setProperty(
+        '--poster',
+        'url("' + imageUrl(view === 'auto' ? 'treble' : view) + '")',
+      )
+    },
+    setSpeed(speed: number) {
+      el('rateName').textContent = speed + '×'
+      button('speed').title = 'Speed: ' + speed + '×'
+      button('speed').setAttribute('aria-label', 'Speed: ' + speed + '×')
+    },
+    setVolume(level: number) {
+      input('volume').value = String(level)
+      input('volume').style.setProperty('--v', level * 100 + '%')
+      player.classList.toggle('muted', !level)
+      button('mute').setAttribute('aria-label', level ? 'Mute' : 'Unmute')
+      button('mute').title = level ? 'Mute (M)' : 'Unmute (M)'
+    },
+    setHands(shown: boolean) {
+      button('hands').title = (shown ? 'Hide the hands' : 'Show the hands') + ' (H)'
+      button('hands').setAttribute('aria-pressed', String(shown))
+    },
+    setFullscreen,
+    setCinemaFrame,
+    showPieceName,
+    showScoreDetails({ score, title, composer, piece, warnings }) {
+      showPieceName(title, composer)
+      el('detailTitle').textContent = title
+      const label = composer ? composer + ' - ' + title : title
+      document.title = label + ' · OpenPiano'
+      const count = score.notes.length
+      el('caption').textContent =
+        (composer ? composer + ' · ' : '') +
+        labelTime(score.duration) +
+        ' · ' +
+        count.toLocaleString() +
+        (count === 1 ? ' note' : ' notes')
+
+      const creditLine = el('credit')
+      if (piece) {
+        const authorLink = document.createElement('a')
+        authorLink.href = piece.source
+        authorLink.target = '_blank'
+        authorLink.rel = 'noopener'
+        authorLink.textContent = piece.author
+        const licenseLink = document.createElement('a')
+        licenseLink.href = piece.licenseUrl
+        licenseLink.target = '_blank'
+        licenseLink.rel = 'noopener'
+        licenseLink.textContent = piece.license
+        creditLine.replaceChildren('MIDI by ', authorLink, ' · ', licenseLink)
+        creditLine.hidden = false
+      } else {
+        creditLine.replaceChildren()
+        creditLine.hidden = true
+      }
+
+      el('warnings').hidden = !warnings.length
+      el('warnings').textContent = warnings.join(' ')
+      return label
+    },
+  }
+}

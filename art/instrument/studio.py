@@ -19,8 +19,8 @@ from action import make_action
 from keyboard import make_keyboard
 from case import make_case
 
-shots = json.loads((BASE / "views.json").read_text())
-rigs = json.loads((BASE / "lights.json").read_text())
+shots = json.loads((ROOT / "packages" / "motion" / "src" / "data" / "views.json").read_text())
+rigs = json.loads((ROOT / "packages" / "stage" / "src" / "data" / "lights.json").read_text())
 scene = bpy.context.scene
 
 

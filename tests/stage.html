@@ -8,9 +8,9 @@
   <body style="background: black; margin: 0">
     <canvas></canvas>
     <script type="module">
-      import { createStage } from '/src/instrument/stage'
-      import { planPerformance } from '/src/fingering'
-      import { parseMidi } from '/src/music/midi'
+      import { createStage } from '@openpiano/stage'
+      import { planPerformance } from '@openpiano/fingering'
+      import { parseMidi } from '@openpiano/score'
       const score = parseMidi(
         await (await fetch('/tests/fixtures/after-rain.mid')).arrayBuffer(),
         'Demo',

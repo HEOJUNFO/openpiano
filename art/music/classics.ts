@@ -1,11 +1,11 @@
 // Import classical piano MIDI files from Bernd Krueger's Classical Piano MIDI Page
 // (http://www.piano-midi.de, licensed under CC BY-SA 3.0 Germany) into
-// public/music/classics/, generating src/music/classics.json and
+// public/music/classics/, generating packages/score/src/catalogue/classics.json and
 // public/music/classics/LICENSES.tsv.
 //
 // Usage: node --import tsx art/music/classics.ts <path to ClassicalPianoMIDI-dataset>
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { parseMidi } from '../../src/music/midi'
+import { parseMidi } from '@openpiano/score'
 
 const AUTHOR = 'Bernd Krueger'
 const LICENSE = 'CC BY-SA 3.0 DE'
@@ -495,7 +495,7 @@ for (const rawLine of catalogue.trim().split('\n')) {
 }
 
 writeFileSync(
-  'src/music/classics.json',
+  'packages/score/src/catalogue/classics.json',
   '[\n' + entries.map((e) => '  ' + JSON.stringify(e)).join(',\n') + '\n]\n',
 )
 writeFileSync(`${outDir}/LICENSES.tsv`, ledger.join('\n') + '\n')

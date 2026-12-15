@@ -3,8 +3,12 @@ import { readFileSync } from 'node:fs'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { selectCamera } from './menu.mjs'
 
-const layout = JSON.parse(readFileSync(new URL('../../src/instrument/keys.json', import.meta.url)))
-const views = JSON.parse(readFileSync(new URL('../../art/instrument/views.json', import.meta.url)))
+const layout = JSON.parse(
+  readFileSync(new URL('../../packages/motion/src/data/keys.json', import.meta.url)),
+)
+const views = JSON.parse(
+  readFileSync(new URL('../../packages/motion/src/data/views.json', import.meta.url)),
+)
 
 // D2 starts the demo. As it goes down, it reveals the stationary side of
 // D sharp. Sample both the side and the front below the white key surface.

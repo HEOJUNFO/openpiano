@@ -1,0 +1,362 @@
+import {
+  DepthTexture,
+  DoubleSide,
+  HalfFloatType,
+  LessEqualCompare,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  Matrix4,
+  Mesh,
+  NearestFilter,
+  PerspectiveCamera,
+  RGFormat,
+  Scene,
+  ShaderMaterial,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
+  WebGLRenderTarget,
+} from 'three'
+import type { PlayedNote } from '@openpiano/score'
+import { Action, Director, Performer, prepare, shots, views } from '@openpiano/motion'
+import type { Angle, View } from '@openpiano/motion'
+import { grainTexture, handGeometry, instrumentGeometry, lightmaps } from './assets'
+import type { Plates } from './assets'
+import { pianoVertex, pianoId, pianoFragment } from './materials'
+import { makeFigure } from './figure'
+import { createLens } from './lens'
+import type { Optics } from './lens'
+import rigs from './data/lights.json'
+
+const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z)
+function target(w: number, h: number, samples = 0) {
+  return new WebGLRenderTarget(w, h, {
+    samples,
+    depthBuffer: true,
+    depthTexture: new DepthTexture(w, h),
+  })
+}
+// The beam starts above the frame on the side of the key light.
+const optical: Record<Angle, Optics> = {
+  treble: { blur: 5.8, sun: [-0.14, 1.42], aim: [0.22, 0.62], haze: 0.9 },
+  bass: { blur: 6.4, sun: [1.14, 1.42], aim: [0.78, 0.62], haze: 0.9 },
+  touch: { blur: 9.2, sun: [1.12, 1.38], aim: [0.80, 0.58], haze: 0.85 },
+  level: { blur: 7.4, sun: [-0.12, 1.38], aim: [0.20, 0.60], haze: 0.85 },
+  intimate: { blur: 2.8, sun: [-0.28, 1.2], aim: [0.22, 0.7], haze: 0.35 },
+  pov: { blur: 4.0, sun: [-0.18, 1.32], aim: [0.24, 0.64], haze: 0.55 },
+}
+
+export interface Stage {
+  setNotes(notes: PlayedNote[]): void
+  frame(t: number, view: View, shutter?: number): void
+  /** Show or hide the performer. The keys and the action move in the two cases. */
+  showHands(visible: boolean): void
+  size(w: number, h: number): void
+  ready: Promise<void>
+  dispose(): void
+}
+
+export async function createStage(canvas: HTMLCanvasElement): Promise<Stage> {
+  const renderer = new WebGLRenderer({
+    canvas,
+    antialias: false,
+    powerPreference: 'high-performance',
+    preserveDrawingBuffer: true,
+    alpha: false,
+    stencil: false,
+  })
+  const plates = new Map<Angle, Plates>()
+  const [pianoGeo, handGeo, initial] = await Promise.all([
+    instrumentGeometry(),
+    handGeometry(),
+    lightmaps('treble'),
+  ])
+  plates.set('treble', initial)
+  const camera = new PerspectiveCamera(24, 16 / 9, 10, 6000)
+  const shadowCam = new PerspectiveCamera(73, 1, 320, 2200)
+  const mirrorCam = new PerspectiveCamera()
+  const mirrorMat = new Matrix4().makeScale(1, -1, 1)
+  const film = target(1280, 720, 4)
+  const rest = target(1920, 1080)
+  rest.texture.minFilter = rest.texture.magFilter = NearestFilter
+  // The depth comparison gives coverage at each sample. The colour channels
+  // hold depth and opacity so a mip level gives a mean distance to the blocker.
+  const shadow = target(2048, 2048)
+  shadow.depthTexture!.compareFunction = LessEqualCompare
+  shadow.depthTexture!.minFilter = shadow.depthTexture!.magFilter = LinearFilter
+  if (renderer.extensions.has('EXT_color_buffer_float')) {
+    shadow.texture.format = RGFormat
+    shadow.texture.type = HalfFloatType
+  }
+  shadow.texture.generateMipmaps = true
+  shadow.texture.minFilter = LinearMipmapLinearFilter
+  const reflection = target(960, 540)
+  reflection.texture.generateMipmaps = true
+  reflection.texture.minFilter = LinearMipmapLinearFilter
+  const lens = createLens(renderer)
+  // The canvas can start at this size. Then size() makes no change, so set the lens here.
+  lens.size(1280, 720)
+  const noise = grainTexture()
+  const u = {
+    uLightVP: { value: new Matrix4() },
+    uKeyLight: { value: V() },
+    uFrameHeight: { value: film.height },
+    uKeyAxis: { value: V() },
+    uShadowScale: { value: 1 / shadowCam.near - 1 / shadowCam.far },
+    uLamp: { value: new Vector2() },
+    uHands: { value: true },
+    uShadowPass: { value: false },
+    uBlockers: { value: shadow.texture as typeof shadow.texture | null },
+    uShadow: { value: shadow.depthTexture },
+    uNoise: { value: noise },
+    uReflection: { value: false },
+    uMirrorVP: { value: new Matrix4() },
+    uMirror: { value: reflection.texture },
+    uMirrorDepth: { value: reflection.depthTexture },
+    uTravel: { value: new Float32Array(176) },
+    uRest: { value: rest.texture },
+    uRestDepth: { value: rest.depthTexture },
+    uPads: { value: Array.from({ length: 10 }, () => V()) },
+    uPalms: { value: [V(), V()] },
+    uKnuckles: { value: Array.from({ length: 10 }, () => V()) },
+    uLit: { value: initial.lit },
+    uEmpty: { value: initial.empty },
+  }
+  const pianoMat = new ShaderMaterial({
+    uniforms: u,
+    vertexShader: pianoVertex,
+    fragmentShader: pianoFragment,
+    side: DoubleSide,
+  })
+  const restMat = new ShaderMaterial({
+    uniforms: u,
+    vertexShader: pianoVertex,
+    fragmentShader: pianoId,
+    side: DoubleSide,
+  })
+  const instrument = new Mesh(pianoGeo, pianoMat)
+  const figure = makeFigure(handGeo, u)
+  const scene = new Scene()
+  scene.add(instrument, figure.scene)
+  let actual: Angle | undefined
+  const restMotion = new Float32Array(176)
+  let action: Action
+  let player: Performer
+  let director: Director
+  let disposed = false
+  const ready = Promise.all(
+    shots
+      .filter((k) => k !== 'treble')
+      .map(async (k) => {
+        const maps = await lightmaps(k)
+        if (disposed) {
+          maps.lit.dispose()
+          maps.empty.dispose()
+        } else plates.set(k, maps)
+      }),
+  ).then(() => {})
+  function setup(angle: Angle) {
+    const maps = plates.get(angle)!
+    const [eye, look, fov, roll] = views[angle]
+    camera.position.set(eye[0], eye[1], eye[2])
+    camera.lookAt(V(...look))
+    camera.rotateZ((roll * Math.PI) / 180)
+    camera.fov = fov
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    mirrorCam.copy(camera)
+    mirrorCam.matrixAutoUpdate = false
+    mirrorCam.matrix.multiplyMatrices(mirrorMat, camera.matrixWorld)
+    mirrorCam.updateMatrixWorld(true)
+    u.uMirrorVP.value.multiplyMatrices(mirrorCam.projectionMatrix, mirrorCam.matrixWorldInverse)
+    const { key, aim, width, height } = rigs[angle]
+    const source = V(...key)
+    u.uKeyLight.value.copy(source)
+    u.uKeyAxis.value.copy(source).sub(V(...aim)).normalize()
+    shadowCam.position.copy(source)
+    // Centre the frustum on the keyboard as seen from the lamp. The keys
+    // nearest to it occupy a much larger angle than the ones at the far end.
+    shadowCam.lookAt(Math.sign(source.x) * 230, 0, -114)
+    shadowCam.updateMatrixWorld()
+    u.uLightVP.value.multiplyMatrices(shadowCam.projectionMatrix, shadowCam.matrixWorldInverse)
+    // In light space, the penumbra radius is proportional to the difference
+    // of reciprocal distances. Convert a depth buffer difference to UV units.
+    u.uLamp.value.set(width, height).multiplyScalar(
+      0.25 * shadowCam.projectionMatrix.elements[5] * u.uShadowScale.value,
+    )
+    lens.setOptics(optical[angle])
+    sharp.clear()
+    u.uLit.value = maps.lit
+    u.uEmpty.value = maps.empty
+    figure.scene.visible = false
+    instrument.visible = true
+    instrument.material = restMat
+    u.uTravel.value = restMotion
+    renderer.setRenderTarget(rest)
+    renderer.setClearColor(0, 0)
+    renderer.render(scene, camera)
+    instrument.material = pianoMat
+    figure.scene.visible = hands
+    actual = angle
+  }
+  // Sample one exposure in score time. Slow gestures need only one sample.
+  // Measure the travel in the image, so the estimate also works for close shots.
+  const project = V()
+  const initialPads = Array.from({ length: 10 }, () => V())
+  const firstKeys = new Float32Array(176)
+  function exposures(t: number, shutter: number) {
+    if (!shutter) return 1
+    let distance = 0
+    for (let pass = 0; pass < 2; pass++) {
+      const at = t + (pass - 0.5) * shutter
+      player.at(at)
+      const mechanical = action.at(at)
+      if (pass === 0) firstKeys.set(mechanical)
+      else
+        for (let i = 1; i < mechanical.length; i += 2) {
+          distance = Math.max(distance, Math.abs(mechanical[i] - firstKeys[i]) * film.width * 0.021)
+        }
+      for (let j = 0; j < 10; j++) {
+        const hand = j < 5 ? player.left : player.right
+        project.copy(hand.pads[j % 5])
+        if (j < 5) project.x *= -1
+        project.project(camera)
+        const start = initialPads[j]
+        if (!pass) start.copy(project)
+        else if (Math.abs(project.x) < 1.2 && Math.abs(project.y) < 1.2)
+          distance = Math.max(
+            distance,
+            Math.hypot((project.x - start.x) * film.width, (project.y - start.y) * film.height) *
+              0.5,
+          )
+      }
+    }
+    if (distance < 1.25) return 1
+    return Math.min(11, 1 + 2 * Math.ceil(distance / 6))
+  }
+  // Keep the sharp plane on the keys below the hands, as a focus puller
+  // does. A fixed grid in score time makes a seek and an export agree.
+  const sharp = new Map<number, number>()
+  const contact = V()
+  function focusAt(t: number) {
+    let sum = 0,
+      weight = 0
+    const phase = t * 4
+    for (let k = Math.floor(phase) - 3; k <= Math.floor(phase) + 4; k++) {
+      let distance = sharp.get(k)
+      if (distance === undefined) {
+        if (sharp.size >= 64) sharp.delete(sharp.keys().next().value!)
+        player.at(k / 4)
+        const [a, b] = [-player.left.origin.x, player.right.origin.x]
+          .map((x) => contact.set(x, 24, -62).distanceTo(camera.position))
+          .sort((p, q) => p - q)
+        // Favour the nearer hand. The other hand stays close to the plane.
+        distance = a + (b - a) * 0.2
+        sharp.set(k, distance)
+      }
+      const w = Math.exp(-(((k - phase) / 1.5) ** 2))
+      sum += distance * w
+      weight += w
+    }
+    return sum / weight
+  }
+  let focus = 900
+  let scale = 1
+  let hands = true
+  function drawPerformer(t: number) {
+    player.at(t)
+    figure.update(player, t)
+    for (let i = 0; i < 2; i++) {
+      const hand = i === 0 ? player.left : player.right
+      const side = i === 0 ? -1 : 1
+      const palm = u.uPalms.value[i].copy(hand.origin)
+      palm.add(V(0, 0, -68).applyQuaternion(hand.rot))
+      palm.x *= side
+      for (let j = 0; j < 5; j++) {
+        u.uPads.value[i * 5 + j].copy(hand.pads[j]).x *= side
+        u.uKnuckles.value[i * 5 + j].copy(hand.handJoints[j][1]).x *= side
+      }
+    }
+    // Render the performer alone to get self shadows, shadows on the keys
+    // and a reflection in the polished top surfaces.
+    instrument.visible = false
+    renderer.setClearColor(0, 0)
+    u.uShadowPass.value = true
+    u.uBlockers.value = null
+    u.uShadow.value = null
+    renderer.setRenderTarget(shadow)
+    renderer.render(scene, shadowCam)
+    u.uShadowPass.value = false
+    u.uBlockers.value = shadow.texture
+    u.uShadow.value = shadow.depthTexture
+    u.uReflection.value = true
+    renderer.setRenderTarget(reflection)
+    renderer.render(scene, mirrorCam)
+    u.uReflection.value = false
+    instrument.visible = true
+  }
+  function expose(t: number, step: number) {
+    if (hands) drawPerformer(t)
+    u.uTravel.value = action.at(t)
+    renderer.setClearColor(0x040708, 1)
+    renderer.setRenderTarget(film)
+    scene.background = u.uEmpty.value
+    renderer.render(scene, camera)
+    scene.background = null
+    lens.draw(film, { focus, scale, time: frameTime, weight: 1 / (step + 1) }, step === 0)
+  }
+  let frameTime = 0
+  return {
+    ready,
+    setNotes(notes) {
+      const { events, keysDown } = prepare(notes)
+      director = new Director(events)
+      player = new Performer(events)
+      sharp.clear()
+      action = new Action(keysDown)
+    },
+    size(w, h) {
+      if (w === canvas.width && h === canvas.height) return
+      renderer.setSize(w, h, false)
+      film.setSize(w, h)
+      u.uFrameHeight.value = h
+      lens.size(w, h)
+    },
+    showHands(visible) {
+      hands = visible
+      u.uHands.value = visible
+      figure.scene.visible = visible
+    },
+    frame(t, view, shutter = 0) {
+      const cut = director.at(t, view)
+      const angle = plates.has(cut.angle) ? cut.angle : 'treble'
+      if (angle !== actual) setup(angle)
+      focus = focusAt(t)
+      scale = cut.scale
+      frameTime = t
+      const count = exposures(t, shutter)
+      // The camera, the focus and the grain stay fixed for the whole exposure, even at a cut.
+      for (let i = 0; i < count; i++) {
+        expose(t + shutter * ((i + 0.5) / count - 0.5), i)
+      }
+    },
+    dispose() {
+      disposed = true
+      for (const tex of plates.values()) {
+        tex.lit.dispose()
+        tex.empty.dispose()
+      }
+      for (const rt of [rest, shadow, reflection, film]) rt.dispose()
+      scene.traverse((obj) => {
+        if (obj instanceof Mesh) {
+          obj.material.dispose()
+          obj.geometry.dispose()
+        }
+      })
+      lens.dispose()
+      noise.dispose()
+      restMat.dispose()
+      renderer.dispose()
+    },
+  }
+}

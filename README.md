@@ -6,11 +6,11 @@ The player includes a library of 332 classical piano pieces.
 
 ## Start the player
 
-Use Node.js 22.12 or later. I tested with Node.js 24.10, Chrome and WebGL 2.
+Use Node.js 22.12 or later and pnpm 10. I tested with Node.js 24.10, pnpm 10.8, Chrome and WebGL 2.
 
 ```sh
-npm ci
-npm run dev
+pnpm install
+pnpm dev
 ```
 
 Open the local address that Vite prints. The player starts with one of 14
@@ -150,13 +150,28 @@ The ABC reader knows the header fields, keys and modes, accidentals,
 lengths, chords, rests, ties, tuplets, broken rhythm, grace notes, voices,
 dynamics, repeats with endings and tempo changes. It has no pedal marks.
 
+## Architecture
+
+OpenPiano is organized as a pnpm workspace with strict unidirectional
+TypeScript project references (`tsc -b`):
+
+```text
+apps/web (@openpiano/web)                Composition root, DOM UI, worker, video export
+  ├── @openpiano/agent                   WebMCP & page tool adapters (PlayerPort)
+  ├── @openpiano/stage                   Three.js WebGL 2 upright piano stage & lens pass
+  │     └── @openpiano/motion            Action physics, hand/arm IK, camera director
+  ├── @openpiano/audio                   Web Audio sampled grand piano & offline render
+  └── @openpiano/fingering               Biomechanical hand & finger assignment solver
+        └── @openpiano/score             Pure domain core: types, MIDI, ABC, catalogue
+```
+
 ## Build and test
 
 ```sh
-npm run check
-npm test
-npm run test:browser
-npm run preview
+pnpm check
+pnpm test
+pnpm test:browser
+pnpm preview
 ```
 
 The browser test builds the site and runs Playwright with local Chrome.
@@ -166,7 +181,7 @@ frame button, the list of pieces, keyboard controls, export, cancellation
 and recovery after a bad file. It checks that each control stays in the
 window in the full-screen state of four screen sizes. It also calls the
 agent tools through WebMCP.
-For a static build alone, run `npm run build`. Serve **only `dist/`** over
+For a static build alone, run `pnpm build`. Serve **only `dist/`** over
 HTTPS or localhost. The browser needs an HTTP origin for modules, workers
 and audio files. Keep the exported videos and editable model outside this
 directory.
@@ -222,9 +237,9 @@ The first command saves the upright, six cameras and the lighting of the
 treble view to `exports/Upright.blend`. This file contains the instrument. The browser builds
 and animates the performer. The second command rebuilds the geometry,
 keyboard data and 4K light maps. Set `PIANO_CPU=1` for CPU rendering.
-`views.json` holds the cameras. `lights.json` holds the position of the key
-light for each camera. The browser reads both files, so the shadows of the
-hands agree with the light maps.
+`packages/motion/src/data/views.json` holds the cameras. `packages/stage/src/data/lights.json`
+holds the position of the key light for each camera. The browser reads both files, so the shadows of
+the hands agree with the light maps.
 
 To rebuild the hands, use Blender Studio's Human Base Meshes bundle v1.4.1,
 the hand asset in [the model credits](public/stage/credits.txt) and Python
@@ -245,7 +260,7 @@ Page ([piano-midi.de](http://www.piano-midi.de)), licensed under
 All 25 composers died in or before 1943, so the underlying musical compositions
 are in the public domain worldwide. The import script copies the verified MIDI
 files into `public/music/classics/`, writes the catalogue with per-piece
-attribution and license metadata to `src/music/classics.json`, and writes a
+attribution and license metadata to `packages/score/src/catalogue/classics.json`, and writes a
 per-file license ledger to `public/music/classics/LICENSES.tsv`.
 
 ```sh

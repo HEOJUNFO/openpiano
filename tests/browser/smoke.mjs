@@ -243,7 +243,11 @@ async function check(page, origin) {
   console.log('Passed browser checks', video)
 }
 
-const server = await preview({ preview: { host: '127.0.0.1', port: 0, open: false } })
+const server = await preview({
+  configFile: new URL('../../apps/web/vite.config.ts', import.meta.url).pathname,
+  root: new URL('../../apps/web', import.meta.url).pathname,
+  preview: { host: '127.0.0.1', port: 0, open: false },
+})
 let browser
 try {
   browser = await chromium.launch({
