@@ -254,13 +254,29 @@ test('BridgeHub blocks cross-origin CSRF on /rpc, allows openpiano.net on /ws, a
     })
     assert.equal(wrongType.status, 415)
 
-    // Hosted https://openpiano.net origin is allowed on /mcp CORS preflight.
+    // Malformed JSON and non-object JSON on /rpc must return 400 (not 500).
+    const badJson = await fetch(`http://127.0.0.1:${hub.port}/rpc`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{invalid',
+    })
+    assert.equal(badJson.status, 400)
+
+    const nullJson = await fetch(`http://127.0.0.1:${hub.port}/rpc`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: 'null',
+    })
+    assert.equal(nullJson.status, 400)
+
+    // Hosted https://openpiano.net origin is allowed on /mcp CORS preflight with Vary: Origin.
     const preflight = await fetch(`http://127.0.0.1:${hub.port}/mcp`, {
       method: 'OPTIONS',
       headers: { origin: 'https://openpiano.net' },
     })
     assert.equal(preflight.status, 204)
     assert.equal(preflight.headers.get('access-control-allow-origin'), 'https://openpiano.net')
+    assert.equal(preflight.headers.get('vary'), 'Origin')
     assert.match(
       preflight.headers.get('access-control-allow-headers') ?? '',
       /mcp-protocol-version/,

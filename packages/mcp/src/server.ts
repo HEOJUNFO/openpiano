@@ -7,12 +7,11 @@ import {
   ListToolsRequestSchema,
   ReadResourceRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js'
-import { toolDefinitions } from '@openpiano/agent'
+import { findPiecesResult, toolDefinitions } from '@openpiano/agent'
 import type { ToolResult } from '@openpiano/agent'
-import { pieces, popular, searchPieces } from '@openpiano/score'
+import { pieces, popular } from '@openpiano/score'
+import { OPENPIANO_VERSION } from './bridge-types'
 import type { BridgeExecutor } from './bridge-types'
-
-const VERSION = '1.0.0'
 
 const COMPOSING_GUIDE = `# OpenPiano Agent Composing Guide
 
@@ -59,21 +58,6 @@ Example:
 
 const round = (value: number) => Math.round(value * 10) / 10
 
-function findPiecesLocally(input: Record<string, unknown>): ToolResult {
-  const limit = Math.min(20, Math.max(1, Math.round(Number(input.limit) || 8)))
-  const found = searchPieces(pieces, String(input.query ?? ''))
-  return {
-    ok: true,
-    total: found.length,
-    pieces: found.slice(0, limit).map((piece) => ({
-      id: piece.path,
-      title: piece.title,
-      composer: piece.composer,
-      minutes: round(piece.seconds / 60),
-    })),
-  }
-}
-
 function summarizeLibrary() {
   const counts = new Map<string, number>()
   for (const piece of pieces) {
@@ -103,7 +87,7 @@ export function createOpenPianoMcpServer(executor: BridgeExecutor): Server {
   const defByName = new Map(defs.map((d) => [d.name, d]))
 
   const server = new Server(
-    { name: 'openpiano', version: VERSION },
+    { name: 'openpiano', version: OPENPIANO_VERSION },
     {
       capabilities: {
         tools: {},
@@ -147,28 +131,39 @@ export function createOpenPianoMcpServer(executor: BridgeExecutor): Server {
 
     let result: ToolResult
     if (name === 'find_pieces') {
-      // Searching the built-in 332-piece library works immediately, even without a browser tab.
-      result = findPiecesLocally(input)
+      // Searching the built-in classical library works immediately, even without a browser tab.
+      result = findPiecesResult(pieces, input)
     } else if (name === 'get_player_state') {
-      const status = await executor.status()
-      if (status.connectedTabs === 0) {
-        result = {
-          ok: true,
-          connected: false,
-          connected_tabs: 0,
-          bridge_url: status.bridgeUrl,
-          ...(status.appUrl ? { app_url: status.appUrl } : {}),
-          hint:
-            `No OpenPiano browser tab is connected yet. Open ` +
-            (status.appUrl ? `${status.appUrl} or ` : '') +
-            `your running OpenPiano dev/preview page in a browser; it connects automatically to ${status.bridgeUrl}.`,
+      try {
+        const status = await executor.status()
+        if (status.connectedTabs === 0) {
+          result = {
+            ok: true,
+            connected: false,
+            connected_tabs: 0,
+            bridge_url: status.bridgeUrl,
+            ...(status.appUrl ? { app_url: status.appUrl } : {}),
+            hint:
+              `No OpenPiano browser tab is connected yet. Open ` +
+              (status.appUrl ? `${status.appUrl} or ` : '') +
+              `your running OpenPiano dev/preview page in a browser; it connects automatically to ${status.bridgeUrl}.`,
+          }
+        } else {
+          const live = await executor.callTool(name, input)
+          result = {
+            ...live,
+            connected: true,
+            connected_tabs: status.connectedTabs,
+          }
         }
-      } else {
-        const live = await executor.callTool(name, input)
+      } catch (err) {
         result = {
-          ...live,
-          connected: true,
-          connected_tabs: status.connectedTabs,
+          ok: false,
+          connected: false,
+          error:
+            err instanceof Error
+              ? `OpenPiano MCP bridge is unreachable: ${err.message}`
+              : 'OpenPiano MCP bridge is unreachable.',
         }
       }
     } else {
@@ -209,15 +204,27 @@ export function createOpenPianoMcpServer(executor: BridgeExecutor): Server {
   server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
     const { uri } = request.params
     if (uri === 'openpiano://state') {
-      const status = await executor.status()
-      const player =
-        status.connectedTabs > 0 ? await executor.callTool('get_player_state', {}) : null
+      let payload: Record<string, unknown>
+      try {
+        const status = await executor.status()
+        const player =
+          status.connectedTabs > 0 ? await executor.callTool('get_player_state', {}) : null
+        payload = { bridge: status, player }
+      } catch (err) {
+        payload = {
+          bridge: {
+            connected: false,
+            error: err instanceof Error ? err.message : 'OpenPiano MCP bridge is unreachable.',
+          },
+          player: null,
+        }
+      }
       return {
         contents: [
           {
             uri,
             mimeType: 'application/json',
-            text: JSON.stringify({ bridge: status, player }, null, 2),
+            text: JSON.stringify(payload, null, 2),
           },
         ],
       }

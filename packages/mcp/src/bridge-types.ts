@@ -1,5 +1,7 @@
 import type { ToolResult } from '@openpiano/agent'
 
+export const OPENPIANO_VERSION = '1.1.1'
+
 export interface TabInfo {
   tabId: string
   url: string

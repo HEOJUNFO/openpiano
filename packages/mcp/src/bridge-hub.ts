@@ -9,10 +9,10 @@ import type { Server as McpServer } from '@modelcontextprotocol/sdk/server/index
 import { WebSocket, WebSocketServer } from 'ws'
 import { DEFAULT_MCP_BRIDGE_PORT } from '@openpiano/agent'
 import type { ToolResult } from '@openpiano/agent'
+import { OPENPIANO_VERSION } from './bridge-types'
 import type { BridgeExecutor, BridgeStatus, TabInfo } from './bridge-types'
 import { createOpenPianoMcpServer } from './server'
 
-const VERSION = '1.0.0'
 const CALL_TIMEOUT_MS = 45_000
 const MAX_RPC_BODY_BYTES = 16 * 1024 * 1024 // 16 MiB (handles large base64 MIDI files)
 const MAX_MCP_SESSIONS = 64
@@ -48,7 +48,7 @@ interface ConnectedTab {
 interface PendingCall {
   resolve: (result: ToolResult) => void
   timer: ReturnType<typeof setTimeout>
-  tabId: string
+  socket: WebSocket
 }
 
 interface HttpMcpSession {
@@ -68,7 +68,7 @@ export interface BridgeHubOptions {
   localOnly?: boolean
 }
 
-function formatHost(host: string): string {
+export function formatHost(host: string): string {
   return host.includes(':') && !host.startsWith('[') ? `[${host}]` : host
 }
 
@@ -101,9 +101,18 @@ function isAllowedOrigin(
   if (!localOnly && (DEFAULT_REMOTE_ORIGINS as readonly string[]).includes(origin)) return true
   try {
     const parsed = new URL(origin)
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false
     return isLoopbackName(parsed.hostname)
   } catch {
     return false
+  }
+}
+
+class HttpBodyError extends Error {
+  readonly status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
   }
 }
 
@@ -113,11 +122,16 @@ async function readJsonBody(req: IncomingMessage): Promise<unknown> {
   for await (const chunk of req) {
     const buf = typeof chunk === 'string' ? Buffer.from(chunk) : chunk
     total += buf.length
-    if (total > MAX_RPC_BODY_BYTES) throw Error('Request body too large.')
+    if (total > MAX_RPC_BODY_BYTES) throw new HttpBodyError(413, 'Request body too large.')
     chunks.push(buf)
   }
   const text = Buffer.concat(chunks).toString('utf8').trim()
-  return text ? JSON.parse(text) : {}
+  if (!text) return {}
+  try {
+    return JSON.parse(text)
+  } catch {
+    throw new HttpBodyError(400, 'Invalid JSON body.')
+  }
 }
 
 function sendJson(res: ServerResponse, status: number, body: unknown) {
@@ -183,7 +197,14 @@ export class BridgeHub implements BridgeExecutor {
         socket.destroy()
         return
       }
-      const url = new URL(req.url ?? '/', `http://${formatHost(this.host)}`)
+      let url: URL
+      try {
+        url = new URL(req.url ?? '/', `http://${formatHost(this.host)}`)
+      } catch {
+        socket.write('HTTP/1.1 400 Bad Request\r\n\r\n')
+        socket.destroy()
+        return
+      }
       if (url.pathname !== '/ws') {
         socket.write('HTTP/1.1 404 Not Found\r\n\r\n')
         socket.destroy()
@@ -214,7 +235,9 @@ export class BridgeHub implements BridgeExecutor {
   }
 
   get appUrl(): string | undefined {
-    return this.staticDir ? `http://${formatHost(this.host)}:${this.boundPort}/` : undefined
+    if (!this.staticDir) return undefined
+    const query = this.boundPort === DEFAULT_MCP_BRIDGE_PORT ? '' : `?mcp=${this.boundPort}`
+    return `http://${formatHost(this.host)}:${this.boundPort}/${query}`
   }
 
   async start(): Promise<void> {
@@ -248,7 +271,7 @@ export class BridgeHub implements BridgeExecutor {
   async status(): Promise<BridgeStatus> {
     return {
       app: 'openpiano-mcp',
-      version: VERSION,
+      version: OPENPIANO_VERSION,
       bridgeUrl: this.bridgeUrl,
       mcpUrl: this.mcpUrl,
       ...(this.appUrl ? { appUrl: this.appUrl } : {}),
@@ -283,7 +306,7 @@ export class BridgeHub implements BridgeExecutor {
           error: `Timed out waiting for OpenPiano browser tab to respond to "${name}".`,
         })
       }, CALL_TIMEOUT_MS)
-      this.pending.set(id, { resolve: resolveCall, timer, tabId: target.info.tabId })
+      this.pending.set(id, { resolve: resolveCall, timer, socket: target.socket })
       try {
         target.socket.send(JSON.stringify({ type: 'call', id, name, input }))
       } catch {
@@ -310,7 +333,7 @@ export class BridgeHub implements BridgeExecutor {
     this.pending.clear()
     for (const [, tab] of this.tabs) {
       try {
-        tab.socket.close()
+        tab.socket.terminate()
       } catch {
         // Ignore close errors.
       }
@@ -322,7 +345,10 @@ export class BridgeHub implements BridgeExecutor {
     }
     this.mcpSessions.clear()
     await new Promise<void>((done) => this.wss.close(() => done()))
-    await new Promise<void>((done) => this.server.close(() => done()))
+    await new Promise<void>((done) => {
+      this.server.close(() => done())
+      this.server.closeAllConnections?.()
+    })
   }
 
   private pickActiveTab(): ConnectedTab | undefined {
@@ -396,7 +422,7 @@ export class BridgeHub implements BridgeExecutor {
       }
       if (msg.type === 'result' && typeof msg.id === 'string') {
         const pending = this.pending.get(msg.id)
-        if (!pending || pending.tabId !== tabId) return
+        if (!pending || pending.socket !== ws) return
         clearTimeout(pending.timer)
         this.pending.delete(msg.id)
         entry.info.lastActiveAt = new Date().toISOString()
@@ -415,9 +441,11 @@ export class BridgeHub implements BridgeExecutor {
   private removeTab(tabId: string, ws?: WebSocket) {
     const current = this.tabs.get(tabId)
     if (ws && current && current.socket !== ws) return
-    this.tabs.delete(tabId)
+    const socket = ws ?? current?.socket
+    if (!ws || current?.socket === ws) this.tabs.delete(tabId)
+    if (!socket) return
     for (const [id, call] of this.pending) {
-      if (call.tabId !== tabId) continue
+      if (call.socket !== socket) continue
       clearTimeout(call.timer)
       this.pending.delete(id)
       call.resolve({
@@ -474,13 +502,30 @@ export class BridgeHub implements BridgeExecutor {
         sendJson(res, 415, { ok: false, error: 'Content-Type must be application/json.' })
         return
       }
-      const body = (await readJsonBody(req)) as Record<string, unknown>
+      let rawBody: unknown
+      try {
+        rawBody = await readJsonBody(req)
+      } catch (err) {
+        const status = err instanceof HttpBodyError ? err.status : 400
+        sendJson(res, status, {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Invalid request body.',
+        })
+        return
+      }
+      if (!rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody)) {
+        sendJson(res, 400, { ok: false, error: 'Request body must be a JSON object.' })
+        return
+      }
+      const body = rawBody as Record<string, unknown>
       if (typeof body.name !== 'string') {
         sendJson(res, 400, { ok: false, error: 'Missing tool `name`.' })
         return
       }
       const input =
-        body.input && typeof body.input === 'object' ? (body.input as Record<string, unknown>) : {}
+        body.input && typeof body.input === 'object' && !Array.isArray(body.input)
+          ? (body.input as Record<string, unknown>)
+          : {}
       const result = await this.callTool(body.name, input)
       sendJson(res, 200, result)
       return
@@ -511,6 +556,7 @@ export class BridgeHub implements BridgeExecutor {
     }
     if (origin) {
       res.setHeader('access-control-allow-origin', origin)
+      res.setHeader('vary', 'Origin')
       res.setHeader('access-control-allow-methods', 'GET, POST, DELETE, OPTIONS')
       res.setHeader(
         'access-control-allow-headers',
@@ -538,6 +584,9 @@ export class BridgeHub implements BridgeExecutor {
         return
       }
       existing.lastUsedAt = Date.now()
+      // Refresh Map order so pruneMcpSessions evicts the least-recently-used session.
+      this.mcpSessions.delete(sessionId)
+      this.mcpSessions.set(sessionId, existing)
       await existing.transport.handleRequest(req, res)
       return
     }

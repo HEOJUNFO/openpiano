@@ -1,12 +1,8 @@
 import type { ToolResult } from '@openpiano/agent'
 import { DEFAULT_MCP_BRIDGE_PORT } from '@openpiano/agent'
-import { BridgeHub } from './bridge-hub'
+import { BridgeHub, formatHost } from './bridge-hub'
 import type { BridgeHubOptions } from './bridge-hub'
 import type { BridgeExecutor, BridgeStatus } from './bridge-types'
-
-function formatHost(host: string): string {
-  return host.includes(':') && !host.startsWith('[') ? `[${host}]` : host
-}
 
 /** HTTP client that forwards tool calls to an already-running local OpenPiano BridgeHub. */
 export class RemoteBridgeClient implements BridgeExecutor {
