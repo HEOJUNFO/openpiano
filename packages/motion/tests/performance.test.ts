@@ -157,3 +157,27 @@ test('Wrists glide monotonically across chord rests and arpeggios without neutra
     prevZ = z
   }
 })
+
+test('Hands that start on the keys do not move to the lap before the first notes', () => {
+  // The right hand starts 0.7 s after the left hand, as in a waltz.
+  const notes = [43, 78].map((pitch, i) => ({
+    id: i,
+    pitch,
+    time: i * 0.7,
+    duration: 0.3,
+    velocity: 0.5,
+    track: i,
+    channel: i,
+  }))
+  const { events } = prepare(planPerformance(notes).notes)
+  const highest = (player: Performer) => {
+    let z = -Infinity
+    for (let t = 0; t <= 0.7; t += 0.05) {
+      player.at(t)
+      z = Math.max(z, player.right.origin.z)
+    }
+    return z
+  }
+  assert.ok(highest(new Performer(events)) > 250, 'a first score starts with the hand in the lap')
+  assert.ok(highest(new Performer(events, true)) < 160, 'a live score keeps the hand at the keys')
+})

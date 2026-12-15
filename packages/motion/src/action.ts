@@ -207,7 +207,10 @@ export class Part {
   readonly all: Strike[]
   readonly fingers: Strike[][]
   private readonly clusters: Cluster[]
-  constructor(events: Strike[], hand: Hand) {
+  private readonly onKeys: boolean
+  /** `onKeys` starts the hand at its first notes. Without it, the hand starts in the lap. */
+  constructor(events: Strike[], hand: Hand, onKeys = false) {
+    this.onKeys = onKeys
     this.side = hand === 'right' ? 1 : -1
     this.all = events.filter((n) => n.hand === hand)
     this.fingers = Array.from({ length: 5 }, (_, i) => this.all.filter((n) => n.finger === i + 1))
@@ -387,7 +390,8 @@ export class Part {
 
   rest(t: number) {
     const next = this.all[after(this.all, t)]
-    let last = -Infinity
+    // A hand that starts on the keys moves to the lap only before a long rest.
+    let last = this.onKeys ? 0 : -Infinity
     // A held bass can outlast many attacks in a second voice.
     for (const list of this.fingers) {
       const prev = list[after(list, t) - 1]

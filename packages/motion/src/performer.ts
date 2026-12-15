@@ -940,8 +940,9 @@ export class Performer {
   private readonly gesture: Gesture
   private readonly sway = new Map<number, number>()
   lean = 0
-  constructor(notes: Strike[]) {
-    this.parts = [new Part(notes, 'left'), new Part(notes, 'right')]
+  /** `onKeys` starts the hands at the first notes, for a new score while the hands play. */
+  constructor(notes: Strike[], onKeys = false) {
+    this.parts = [new Part(notes, 'left', onKeys), new Part(notes, 'right', onKeys)]
     for (const part of this.parts) {
       settle(part)
       part.calibrate((t) => steer(part, t).position)
