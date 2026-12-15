@@ -49,8 +49,8 @@ function target(w: number, h: number, samples = 0) {
 const optical: Record<Angle, Optics> = {
   treble: { blur: 5.8, sun: [-0.14, 1.42], aim: [0.22, 0.62], haze: 0.9 },
   bass: { blur: 6.4, sun: [1.14, 1.42], aim: [0.78, 0.62], haze: 0.9 },
-  touch: { blur: 9.2, sun: [1.12, 1.38], aim: [0.80, 0.58], haze: 0.85 },
-  level: { blur: 7.4, sun: [-0.12, 1.38], aim: [0.20, 0.60], haze: 0.85 },
+  touch: { blur: 9.2, sun: [1.12, 1.38], aim: [0.8, 0.58], haze: 0.85 },
+  level: { blur: 7.4, sun: [-0.12, 1.38], aim: [0.2, 0.6], haze: 0.85 },
   intimate: { blur: 2.8, sun: [-0.28, 1.2], aim: [0.22, 0.7], haze: 0.35 },
   pov: { blur: 4.0, sun: [-0.18, 1.32], aim: [0.24, 0.64], haze: 0.55 },
 }
@@ -249,9 +249,9 @@ export async function createStage(
     u.uLightVP.value.multiplyMatrices(shadowCam.projectionMatrix, shadowCam.matrixWorldInverse)
     // In light space, the penumbra radius is proportional to the difference
     // of reciprocal distances. Convert a depth buffer difference to UV units.
-    u.uLamp.value.set(width, height).multiplyScalar(
-      0.25 * shadowCam.projectionMatrix.elements[5] * u.uShadowScale.value,
-    )
+    u.uLamp.value
+      .set(width, height)
+      .multiplyScalar(0.25 * shadowCam.projectionMatrix.elements[5] * u.uShadowScale.value)
     lens.setOptics(optical[angle])
     sharp.clear()
     u.uLit.value = maps.lit

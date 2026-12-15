@@ -1,15 +1,6 @@
 import type { Finger, Hand, Note } from '@openpiano/score'
 import type { Part } from './hands'
-import {
-  black,
-  canHold,
-  choicesWithFallback,
-  handSpan,
-  side,
-  square,
-  strain,
-  x,
-} from './reach'
+import { black, canHold, choicesWithFallback, handSpan, side, square, strain, x } from './reach'
 
 export interface Touch {
   note: Note
@@ -77,7 +68,11 @@ function chordScore(keys: Touch[]): number {
     }
   }
 
-  if (width >= 3.8 && outer.finger !== 5 && !(keys.length === 2 && width >= 6.5 && outer.dark && outer.finger === 4)) {
+  if (
+    width >= 3.8 &&
+    outer.finger !== 5 &&
+    !(keys.length === 2 && width >= 6.5 && outer.dark && outer.finger === 4)
+  ) {
     score += 0.62
   }
   if (width >= 3.5 && inner.finger !== 1) score += 0.35
@@ -136,7 +131,8 @@ export function insideLimits(parts: Part[], other: Part[], hand: Hand): number[]
       const oEnd = otherEnds[i]
       // Once the other hand has already moved on to a later event at or before part.time,
       // this past event no longer occupies the keys.
-      if (oEnd < part.time && i + 1 < other.length && other[i + 1].time <= part.time + 0.01) continue
+      if (oEnd < part.time && i + 1 < other.length && other[i + 1].time <= part.time + 0.01)
+        continue
       const overlapping = oEnd > part.time + 0.01 && oTime < partEnd - 0.01
       const simultaneous = Math.abs(oTime - part.time) < 0.04
       let proximity = 0

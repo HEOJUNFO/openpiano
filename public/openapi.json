@@ -210,7 +210,16 @@
     "schemas": {
       "HealthResponse": {
         "type": "object",
-        "required": ["status", "service", "version", "pieces", "composers", "audio", "mcpEndpoint", "openapi"],
+        "required": [
+          "status",
+          "service",
+          "version",
+          "pieces",
+          "composers",
+          "audio",
+          "mcpEndpoint",
+          "openapi"
+        ],
         "properties": {
           "status": { "type": "string", "example": "ok" },
           "service": { "type": "string", "example": "openpiano" },
@@ -224,7 +233,18 @@
       },
       "Piece": {
         "type": "object",
-        "required": ["id", "path", "title", "composer", "seconds", "midiUrl", "author", "source", "license", "licenseUrl"],
+        "required": [
+          "id",
+          "path",
+          "title",
+          "composer",
+          "seconds",
+          "midiUrl",
+          "author",
+          "source",
+          "license",
+          "licenseUrl"
+        ],
         "properties": {
           "id": { "type": "string", "example": "041" },
           "path": { "type": "string", "example": "classics/041.mid" },

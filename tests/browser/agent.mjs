@@ -93,7 +93,9 @@ export async function checkAgent(browser, url) {
     assert.equal(await page.title(), 'An Agent - Two Bars · OpenPiano')
     assert.equal(first.playing, false)
     assert.match(first.sound, /Ask the user to select the Play button/)
-    assert.ok(await page.evaluate(() => document.querySelector('#player').classList.contains('agent')))
+    assert.ok(
+      await page.evaluate(() => document.querySelector('#player').classList.contains('agent')),
+    )
     assert.ok(await page.isVisible('#agentBar'))
     assert.ok(await page.isHidden('#open'))
     assert.ok(await page.isVisible('#play'))

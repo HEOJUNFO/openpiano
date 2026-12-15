@@ -8,8 +8,7 @@ export interface WorkerRequest {
 }
 
 export type WorkerResponse =
-  | { score: MidiScore; notes: PlayedNote[]; skipped: number }
-  | { error: string }
+  { score: MidiScore; notes: PlayedNote[]; skipped: number } | { error: string }
 
 self.onmessage = (event: MessageEvent<WorkerRequest>) => {
   try {

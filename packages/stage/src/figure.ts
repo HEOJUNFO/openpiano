@@ -14,7 +14,13 @@ import {
 } from 'three'
 import type { IUniform } from 'three'
 import {
-  clothFragment, clothVertex, buttonFragment, skinFragment, skinVertex, hairVertex, hairFragment,
+  clothFragment,
+  clothVertex,
+  buttonFragment,
+  skinFragment,
+  skinVertex,
+  hairVertex,
+  hairFragment,
 } from './materials'
 import type { HandPose, Performer } from '@openpiano/motion'
 import { ease, pulse } from '@openpiano/motion'
@@ -33,11 +39,7 @@ class Fabric extends BufferGeometry {
   private readonly lat = V()
   private readonly depth = V()
 
-  constructor(
-    rows: number,
-    around: number,
-    shape: (t: number, a: number) => [number, number],
-  ) {
+  constructor(rows: number, around: number, shape: (t: number, a: number) => [number, number]) {
     super()
     this.rows = rows
     this.around = around
@@ -81,9 +83,15 @@ class Fabric extends BufferGeometry {
       curve.getTangent(t, tangent)
       lat.set(1, 0, 0).addScaledVector(tangent, -tangent.x).normalize()
       depth.crossVectors(tangent, lat)
-      const px = point.x, py = point.y, pz = point.z
-      const lx = lat.x, ly = lat.y, lz = lat.z
-      const dx = depth.x, dy = depth.y, dz = depth.z
+      const px = point.x,
+        py = point.y,
+        pz = point.z
+      const lx = lat.x,
+        ly = lat.y,
+        lz = lat.z
+      const dx = depth.x,
+        dy = depth.y,
+        dz = depth.z
       const rowBase = i * around
       for (let j = 0; j < around; j++) {
         const idx = rowBase + j
@@ -131,7 +139,8 @@ function folds(t: number, a: number) {
   const pleat = 1.8 * Math.sin(a * 9 + t * 7) + 1.8 * Math.sin(a * 6 - 4 * t)
   const natural = Math.sin(t * 62 + warp) + 0.38 * Math.sin(t * 98 + 4 * a + warp)
   const cloth =
-    cuff * ((3.1 + 3.9 * f) * natural + pleat * (1.35 + inner)) *
+    cuff *
+    ((3.1 + 3.9 * f) * natural + pleat * (1.35 + inner)) *
     (0.66 + 0.31 * Math.cos(2 * a + 1.9 * t))
   const radius =
     (35 + cuff * 15 + 8 * ease(t * 2.07) + 19 * ease((t - 0.52) * 2.7) - inner * 1.6 + cloth) *
@@ -139,70 +148,107 @@ function folds(t: number, a: number) {
   return [radius, radius * (0.92 + 0.16 * ease(t * 1.9))] as [number, number]
 }
 
-function cuffButton(scene:Group,uniforms:Uniforms){
-  const profile = [[0,0],[4.7,0],[5.34,.38],[5.45,1.29],[5.25,1.83],
-    [4.89,2.02],[4.47,2.01],[4.04,1.85],[3.71,1.43],[3.36,1.24],[0,1.19]]
+function cuffButton(scene: Group, uniforms: Uniforms) {
+  const profile = [
+    [0, 0],
+    [4.7, 0],
+    [5.34, 0.38],
+    [5.45, 1.29],
+    [5.25, 1.83],
+    [4.89, 2.02],
+    [4.47, 2.01],
+    [4.04, 1.85],
+    [3.71, 1.43],
+    [3.36, 1.24],
+    [0, 1.19],
+  ]
   const button = new Mesh(
-    new LatheGeometry(profile.map(([r,y])=>new Vector2(r,y)),32),
-    new ShaderMaterial({ uniforms, vertexShader:clothVertex, fragmentShader:buttonFragment }),
+    new LatheGeometry(
+      profile.map(([r, y]) => new Vector2(r, y)),
+      32,
+    ),
+    new ShaderMaterial({ uniforms, vertexShader: clothVertex, fragmentShader: buttonFragment }),
   )
   scene.add(button)
   return button
 }
 
-function cuffShape(t:number,a:number,side:number):[number,number]{
-  const lip = pulse(t, .061, .046)+pulse(t,.942,.038)
-  const hem = 1-ease(Math.min(t,1-t)*34)
-  const flap = Math.cos(a)*side>.75 ? ease((Math.sin(a)-.46)*14) : 0
-  const radius = 41.1 + 4.65*t + .84*lip - 5.45*hem + 1.35*flap
-    + Math.cos(5*a-3.4*t)*.82 + Math.sin(8*a+1.8*t)*.48
-  return [radius, radius*(.837+.061*t)]
+function cuffShape(t: number, a: number, side: number): [number, number] {
+  const lip = pulse(t, 0.061, 0.046) + pulse(t, 0.942, 0.038)
+  const hem = 1 - ease(Math.min(t, 1 - t) * 34)
+  const flap = Math.cos(a) * side > 0.75 ? ease((Math.sin(a) - 0.46) * 14) : 0
+  const radius =
+    41.1 +
+    4.65 * t +
+    0.84 * lip -
+    5.45 * hem +
+    1.35 * flap +
+    Math.cos(5 * a - 3.4 * t) * 0.82 +
+    Math.sin(8 * a + 1.8 * t) * 0.48
+  return [radius, radius * (0.837 + 0.061 * t)]
 }
 
 // Sample the back of the hand once, in bind space. The hair thins out
 // towards the knuckles and is absent on the palms, pads and nails.
 function wristHair(hand: BufferGeometry, uniforms: Uniforms, side: number) {
-  const roots: number[] = [], strands: number[] = [], uv: number[] = [], triangles: number[] = []
-  const p = V(), n = V(), tangent = V()
+  const roots: number[] = [],
+    strands: number[] = [],
+    uv: number[] = [],
+    triangles: number[] = []
+  const p = V(),
+    n = V(),
+    tangent = V()
   let seed = 12753 + side
-  const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296)
+  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   for (let i = 0; i < hand.attributes.position.count; i++) {
     p.fromBufferAttribute(hand.attributes.position, i)
     if (p.z < -129 || p.z > 53 || p.y < -8) continue
     n.fromBufferAttribute(hand.attributes.normal, i)
     const wrist = ease((p.z + 86) / 101)
-    const density = ease((n.y + .34) * 2.5) * ease((p.z + 129) / 57) * (.04 + .39 * wrist)
+    const density = ease((n.y + 0.34) * 2.5) * ease((p.z + 129) / 57) * (0.04 + 0.39 * wrist)
     if (random() > density) continue
-    const length = (1.67 + 4.2 * wrist) * (.36 + random())
-    tangent.set(p.x * .008 + random() - .5, 0, -.5 - .6 * random())
+    const length = (1.67 + 4.2 * wrist) * (0.36 + random())
+    tangent.set(p.x * 0.008 + random() - 0.5, 0, -0.5 - 0.6 * random())
     tangent.addScaledVector(n, -n.dot(tangent)).setLength(length)
-    const arch = .094 + random() * .218
+    const arch = 0.094 + random() * 0.218
     const start = roots.length
-    for (const t of [0, .49, 1]) {
+    for (const t of [0, 0.49, 1]) {
       for (const edge of [-1, 1]) {
         roots.push(i)
         strands.push(tangent.x, tangent.y, tangent.z, arch)
         uv.push(edge, t)
       }
     }
-    for (const j of [start, start + 2]) triangles.push(j,j+1,j+2,j+1,j+3,j+2)
+    for (const j of [start, start + 2]) triangles.push(j, j + 1, j + 2, j + 1, j + 3, j + 2)
   }
   const geometry = new BufferGeometry()
   for (const name of ['position', 'normal', 'aJoint', 'aWeight']) {
     const attribute = hand.attributes[name]
-    const data = new BufferAttribute(new Float32Array(roots.length * attribute.itemSize), attribute.itemSize)
+    const data = new BufferAttribute(
+      new Float32Array(roots.length * attribute.itemSize),
+      attribute.itemSize,
+    )
     roots.forEach((index, i) => {
-      for (let c = 0; c < attribute.itemSize; c++) data.setComponent(i, c, attribute.getComponent(index,c))
+      for (let c = 0; c < attribute.itemSize; c++)
+        data.setComponent(i, c, attribute.getComponent(index, c))
     })
     geometry.setAttribute(name, data)
   }
   geometry.setAttribute('aStrand', new BufferAttribute(new Float32Array(strands), 4))
   geometry.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2))
   geometry.setIndex(triangles)
-  const hair = new Mesh(geometry, new ShaderMaterial({
-    uniforms, vertexShader: hairVertex, fragmentShader: hairFragment,
-    transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true,
-  }))
+  const hair = new Mesh(
+    geometry,
+    new ShaderMaterial({
+      uniforms,
+      vertexShader: hairVertex,
+      fragmentShader: hairFragment,
+      transparent: true,
+      depthWrite: false,
+      side: DoubleSide,
+      forceSinglePass: true,
+    }),
+  )
   hair.frustumCulled = false
   return hair
 }
@@ -211,7 +257,16 @@ function arm(scene: Group, geometry: BufferGeometry, uniforms: Uniforms, side: n
   const shirt = fabric(scene, uniforms, 72, 36, folds)
   const cuffRows = 25
   const cuffAround = 42
-  const cuff = fabric(scene, uniforms, cuffRows, cuffAround, (t, a) => cuffShape(t, a, side), 1.23, clothFragment, side)
+  const cuff = fabric(
+    scene,
+    uniforms,
+    cuffRows,
+    cuffAround,
+    (t, a) => cuffShape(t, a, side),
+    1.23,
+    clothFragment,
+    side,
+  )
   const button = cuffButton(scene, uniforms)
   const bones = new Float32Array(17 * 8)
   const rotation = new Quaternion()
@@ -260,16 +315,12 @@ function arm(scene: Group, geometry: BufferGeometry, uniforms: Uniforms, side: n
     shirtPts[0].copy(wrist).addScaledVector(z, 85)
     shirtPts[1].lerpVectors(shirtPts[0], elbow, 0.4)
     shirtPts[2].lerpVectors(elbow, wrist, 0.21)
-    shirtPts[3].lerpVectors(elbow, shoulder, 0.13).set(
-      shirtPts[3].x + 5 * side,
-      shirtPts[3].y,
-      shirtPts[3].z + 6,
-    )
-    shirtPts[4].lerpVectors(elbow, shoulder, 0.57).set(
-      shirtPts[4].x + 6 * side,
-      shirtPts[4].y,
-      shirtPts[4].z + 5,
-    )
+    shirtPts[3]
+      .lerpVectors(elbow, shoulder, 0.13)
+      .set(shirtPts[3].x + 5 * side, shirtPts[3].y, shirtPts[3].z + 6)
+    shirtPts[4]
+      .lerpVectors(elbow, shoulder, 0.57)
+      .set(shirtPts[4].x + 6 * side, shirtPts[4].y, shirtPts[4].z + 5)
     shirtPts[5].set(shoulder.x + 7 * side, shoulder.y - 9, shoulder.z + 2)
     shirtPts[6].set(shoulder.x - 44 * side, shoulder.y + 37, shoulder.z + 16)
     shirt.geo.surface(shirtCurve)

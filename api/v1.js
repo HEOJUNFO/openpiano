@@ -1,4 +1,11 @@
-import { COMPOSERS, PIECES, PLAYER_TOOLS, findPieceById, searchCatalog, toPublicPiece } from './_catalog.js'
+import {
+  COMPOSERS,
+  PIECES,
+  PLAYER_TOOLS,
+  findPieceById,
+  searchCatalog,
+  toPublicPiece,
+} from './_catalog.js'
 
 function sendJson(res, status, payload, cache = 'public, max-age=300') {
   res.statusCode = status
@@ -69,7 +76,9 @@ export default function handler(req, res) {
       audio: '48 kHz 16-bit stereo lossless FLAC (Accurate-Salamander Grand Piano V6.3)',
       mcpEndpoint: 'https://openpiano.net/mcp',
       openapi: 'https://openpiano.net/openapi.json',
-      ...(includeCapabilities ? { capabilities: ['rest-v1', 'streamable-http-mcp', 'webmcp'] } : {}),
+      ...(includeCapabilities
+        ? { capabilities: ['rest-v1', 'streamable-http-mcp', 'webmcp'] }
+        : {}),
     })
     return
   }

@@ -19,7 +19,9 @@ const MAX_MIDI = 108 // C8
 export function parsePitch(input: number | string): number {
   if (typeof input === 'number') {
     if (!Number.isInteger(input) || input < MIN_MIDI || input > MAX_MIDI) {
-      throw Error(`Pitch ${input} must be a whole number from ${MIN_MIDI} (A0) to ${MAX_MIDI} (C8).`)
+      throw Error(
+        `Pitch ${input} must be a whole number from ${MIN_MIDI} (A0) to ${MAX_MIDI} (C8).`,
+      )
     }
     return input
   }
@@ -361,7 +363,13 @@ export function buildNotesSketch(options: NotesSketchOptions): Sketch {
       const start = leadIn + i * step
       const hold = Math.max(0.25, leadIn + total - start)
       const staff = pickStaff(pitch)
-      tones.push({ pitch, time: start, duration: hold, velocity, ...(staff != null ? { staff } : {}) })
+      tones.push({
+        pitch,
+        time: start,
+        duration: hold,
+        velocity,
+        ...(staff != null ? { staff } : {}),
+      })
     }
     endTime = leadIn + total
   } else {
@@ -373,7 +381,9 @@ export function buildNotesSketch(options: NotesSketchOptions): Sketch {
     }
   }
 
-  const pedals = sustain ? [{ time: leadIn + 0.02, duration: Math.max(0.1, endTime - leadIn - 0.02) }] : []
+  const pedals = sustain
+    ? [{ time: leadIn + 0.02, duration: Math.max(0.1, endTime - leadIn - 0.02) }]
+    : []
   const names = pitches.map(formatPitch)
   const defaultTitle =
     names.length <= 5 ? names.join(' ') : `${names.slice(0, 4).join(' ')}… (${names.length} notes)`
@@ -436,7 +446,13 @@ export function buildChordSketch(options: ChordSketchOptions): Sketch {
       }
       const rh = chord.right
       if (rh.length === 1) {
-        tones.push({ pitch: rh[0], time: start + step, duration: slotHold - step, velocity, staff: 0 })
+        tones.push({
+          pitch: rh[0],
+          time: start + step,
+          duration: slotHold - step,
+          velocity,
+          staff: 0,
+        })
       } else {
         const order = [0, 1, rh.length - 1, Math.max(0, rh.length - 2)]
         for (let i = 0; i < 4; i++) {

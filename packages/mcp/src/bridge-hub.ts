@@ -395,9 +395,7 @@ export class BridgeHub implements BridgeExecutor {
         return
       }
       const input =
-        body.input && typeof body.input === 'object'
-          ? (body.input as Record<string, unknown>)
-          : {}
+        body.input && typeof body.input === 'object' ? (body.input as Record<string, unknown>) : {}
       const result = await this.callTool(body.name, input)
       sendJson(res, 200, result)
       return

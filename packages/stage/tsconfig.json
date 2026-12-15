@@ -6,9 +6,6 @@
     "lib": ["ES2024", "DOM"],
     "types": ["vite/client"]
   },
-  "references": [
-    { "path": "../score" },
-    { "path": "../motion" }
-  ],
+  "references": [{ "path": "../score" }, { "path": "../motion" }],
   "include": ["src/**/*.ts", "src/**/*.json"]
 }

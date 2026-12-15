@@ -110,8 +110,8 @@ export function groupAttacks(source: readonly Note[]): Attack[] {
         // Keep the first attack and wait for the last voice to release it.
         unique.set(note.pitch, { ...other, duration: note.time + note.duration - other.time })
       }
-    // Nakamura et al. (2020) / Hu et al. (2026): group chords within a 30 ms window
-    // while keeping each note's exact recorded onset time.
+      // Nakamura et al. (2020) / Hu et al. (2026): group chords within a 30 ms window
+      // while keeping each note's exact recorded onset time.
     } while (i < ordered.length && ordered[i].time - time < 0.03)
 
     let notes = [...unique.values()].sort((a, b) => a.pitch - b.pitch)

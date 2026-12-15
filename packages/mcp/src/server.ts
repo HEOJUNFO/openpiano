@@ -84,7 +84,12 @@ function summarizeLibrary() {
     .map(([composer, count]) => ({ composer, pieces: count }))
   const highlights = pieces
     .filter((p) => popular.includes(p.path))
-    .map((p) => ({ id: p.path, title: p.title, composer: p.composer, minutes: round(p.seconds / 60) }))
+    .map((p) => ({
+      id: p.path,
+      title: p.title,
+      composer: p.composer,
+      minutes: round(p.seconds / 60),
+    }))
   return {
     total_pieces: pieces.length,
     composers,
@@ -194,7 +199,8 @@ export function createOpenPianoMcpServer(executor: BridgeExecutor): Server {
       {
         uri: 'openpiano://guide/composing',
         name: 'Composing & Playing Guide',
-        description: 'Quick reference for play_notes, play_chord, ABC notation, and camera controls.',
+        description:
+          'Quick reference for play_notes, play_chord, ABC notation, and camera controls.',
         mimeType: 'text/markdown',
       },
     ],
@@ -204,7 +210,8 @@ export function createOpenPianoMcpServer(executor: BridgeExecutor): Server {
     const { uri } = request.params
     if (uri === 'openpiano://state') {
       const status = await executor.status()
-      const player = status.connectedTabs > 0 ? await executor.callTool('get_player_state', {}) : null
+      const player =
+        status.connectedTabs > 0 ? await executor.callTool('get_player_state', {}) : null
       return {
         contents: [
           {
@@ -264,7 +271,8 @@ export function createOpenPianoMcpServer(executor: BridgeExecutor): Server {
         arguments: [
           {
             name: 'mood',
-            description: 'Musical mood, key, or style (e.g. "nocturne in F minor", "upbeat waltz").',
+            description:
+              'Musical mood, key, or style (e.g. "nocturne in F minor", "upbeat waltz").',
             required: true,
           },
         ],

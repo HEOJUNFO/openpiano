@@ -23,7 +23,9 @@ function parseArgs(argv: string[]): CliOptions {
     host: process.env.OPENPIANO_MCP_HOST || '127.0.0.1',
     port: Number.isInteger(envPort) && envPort > 0 ? envPort : DEFAULT_MCP_BRIDGE_PORT,
     allowOrigins: process.env.OPENPIANO_MCP_ORIGINS
-      ? process.env.OPENPIANO_MCP_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean)
+      ? process.env.OPENPIANO_MCP_ORIGINS.split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
       : [],
     serveStatic: true,
     help: false,

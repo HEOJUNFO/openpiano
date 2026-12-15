@@ -137,7 +137,10 @@ test('Streamable HTTP MCP server lists tools/resources/prompts and controls a li
     assert.equal((preState.structuredContent as Record<string, any>).connected, false)
     const prePlay = await client.callTool({ name: 'play_chord', arguments: { chord: 'Cmaj7' } })
     assert.equal(prePlay.isError, true)
-    assert.match(String((prePlay.structuredContent as Record<string, any>).error), /No OpenPiano browser tab/)
+    assert.match(
+      String((prePlay.structuredContent as Record<string, any>).error),
+      /No OpenPiano browser tab/,
+    )
 
     // Now connect a live browser bridge client backed by our mock player.
     const mock = mockPlayerPort()

@@ -35,7 +35,9 @@ a {
   text-decoration: underline;
   text-decoration-color: rgba(229, 195, 147, 0.42);
   text-underline-offset: 4px;
-  transition: color 0.18s ease, text-decoration-color 0.18s ease;
+  transition:
+    color 0.18s ease,
+    text-decoration-color 0.18s ease;
 }
 
 a:hover {

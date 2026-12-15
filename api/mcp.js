@@ -20,7 +20,8 @@ const REMOTE_TOOLS = [
       properties: {
         query: {
           type: 'string',
-          description: 'Search keywords from composer or title, e.g. "chopin nocturne" or "clair de lune".',
+          description:
+            'Search keywords from composer or title, e.g. "chopin nocturne" or "clair de lune".',
         },
         composer: {
           type: 'string',
@@ -83,7 +84,8 @@ const RESOURCES = [
   {
     uri: 'openpiano://library',
     name: 'OpenPiano Classical Library (332 works)',
-    description: 'Complete JSON catalog of all 332 built-in classical piano pieces with direct MIDI URLs.',
+    description:
+      'Complete JSON catalog of all 332 built-in classical piano pieces with direct MIDI URLs.',
     mimeType: 'application/json',
   },
   {
@@ -97,17 +99,27 @@ const RESOURCES = [
 const PROMPTS = [
   {
     name: 'play-chord-progression',
-    description: 'Build a two-hand pianistic chord progression ready for OpenPiano WebMCP or local MCP.',
+    description:
+      'Build a two-hand pianistic chord progression ready for OpenPiano WebMCP or local MCP.',
     arguments: [
-      { name: 'mood', description: 'Musical mood or genre, e.g. "warm jazz ballad"', required: false },
+      {
+        name: 'mood',
+        description: 'Musical mood or genre, e.g. "warm jazz ballad"',
+        required: false,
+      },
       { name: 'key', description: 'Musical key, e.g. "C major" or "D minor"', required: false },
     ],
   },
   {
     name: 'compose-piano-piece',
-    description: 'Compose a short two-hand solo piano piece in ABC 2.1 notation for OpenPiano play_music.',
+    description:
+      'Compose a short two-hand solo piano piece in ABC 2.1 notation for OpenPiano play_music.',
     arguments: [
-      { name: 'style', description: 'Style or character, e.g. "nocturne" or "waltz"', required: false },
+      {
+        name: 'style',
+        description: 'Style or character, e.g. "nocturne" or "waltz"',
+        required: false,
+      },
       { name: 'bars', description: 'Approximate number of bars (4-16)', required: false },
     ],
   },
@@ -116,7 +128,10 @@ const PROMPTS = [
 function setCors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Accept, MCP-Protocol-Version, Mcp-Session-Id')
+  res.setHeader(
+    'Access-Control-Allow-Headers',
+    'Content-Type, Accept, MCP-Protocol-Version, Mcp-Session-Id',
+  )
   res.setHeader('MCP-Protocol-Version', PROTOCOL_VERSION)
 }
 
@@ -195,7 +210,12 @@ function executeTool(name, args = {}) {
   }
   if (name === 'list_composers') {
     return {
-      content: [{ type: 'text', text: JSON.stringify({ total: COMPOSERS.length, composers: COMPOSERS }, null, 2) }],
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify({ total: COMPOSERS.length, composers: COMPOSERS }, null, 2),
+        },
+      ],
       isError: false,
     }
   }

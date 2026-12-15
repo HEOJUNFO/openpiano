@@ -8,7 +8,7 @@ updated: 2026-12-15
 
 # Privacy Policy — OpenPiano
 
-*Effective December 15, 2026*
+_Effective December 15, 2026_
 
 OpenPiano is built on a local-first architecture: MIDI parsing, fingering planning, 48 kHz Web Audio synthesis, and 4K video export happen exclusively inside your browser.
 

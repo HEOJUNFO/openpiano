@@ -10,15 +10,7 @@ import {
 } from '@openpiano/score'
 import type { ChordPlayStyle, NotePlayStyle, Piece, Tone } from '@openpiano/score'
 
-export const CAMERA_VIEWS = [
-  'auto',
-  'treble',
-  'bass',
-  'touch',
-  'level',
-  'intimate',
-  'pov',
-] as const
+export const CAMERA_VIEWS = ['auto', 'treble', 'bass', 'touch', 'level', 'intimate', 'pov'] as const
 
 export type CameraView = (typeof CAMERA_VIEWS)[number]
 
@@ -266,7 +258,8 @@ const DEFINITIONS: readonly ToolDefinition[] = [
       properties: {
         chord: {
           type: 'string',
-          description: 'Single chord symbol (e.g. "Cmaj7", "Am", "C/E") or progression "Dm7 | G7 | Cmaj7".',
+          description:
+            'Single chord symbol (e.g. "Cmaj7", "Am", "C/E") or progression "Dm7 | G7 | Cmaj7".',
         },
         chords: {
           type: 'array',
@@ -362,8 +355,7 @@ const DEFINITIONS: readonly ToolDefinition[] = [
         },
         tempo: {
           type: 'number',
-          description:
-            'Beats (quarter notes) for each minute, for the unit "beats". Default 120.',
+          description: 'Beats (quarter notes) for each minute, for the unit "beats". Default 120.',
         },
         midi_base64: { type: 'string', description: 'A Standard MIDI File as base64 text.' },
         title: { type: 'string', description: 'The title that the player shows.' },
@@ -443,7 +435,8 @@ const DEFINITIONS: readonly ToolDefinition[] = [
         camera: {
           type: 'string',
           enum: [...CAMERA_VIEWS],
-          description: 'Camera view: auto, treble, bass, touch, level, intimate (overhead), or pov.',
+          description:
+            'Camera view: auto, treble, bass, touch, level, intimate (overhead), or pov.',
         },
         speed: {
           type: 'number',
@@ -534,7 +527,8 @@ export function agentTools(port: PlayerPort): AgentTool[] {
         if (!Array.isArray(rawNotes) || !rawNotes.length) {
           return fail('`notes` must be a non-empty list of note names ("C4") or MIDI numbers (60).')
         }
-        if (rawNotes.length > 500) return fail('`notes` can have at most 500 notes; use `play_music` for longer scores.')
+        if (rawNotes.length > 500)
+          return fail('`notes` can have at most 500 notes; use `play_music` for longer scores.')
         const pitches: number[] = []
         for (const [index, entry] of rawNotes.entries()) {
           if (typeof entry !== 'string' && typeof entry !== 'number') {
@@ -551,7 +545,10 @@ export function agentTools(port: PlayerPort): AgentTool[] {
           return fail('`style` must be "sequence", "chord", or "arpeggio".')
         }
         const duration = input.duration == null ? undefined : Number(input.duration)
-        if (duration != null && (!(duration >= 0.05 && duration <= 15) || !Number.isFinite(duration))) {
+        if (
+          duration != null &&
+          (!(duration >= 0.05 && duration <= 15) || !Number.isFinite(duration))
+        ) {
           return fail('`duration` must be between 0.05 and 15 seconds.')
         }
         const step = input.step == null ? undefined : Number(input.step)
@@ -609,7 +606,10 @@ export function agentTools(port: PlayerPort): AgentTool[] {
         const inversion = input.inversion == null ? undefined : Number(input.inversion)
         const bass = typeof input.bass === 'boolean' ? input.bass : true
         const duration = input.duration == null ? undefined : Number(input.duration)
-        if (duration != null && (!(duration >= 0.15 && duration <= 12) || !Number.isFinite(duration))) {
+        if (
+          duration != null &&
+          (!(duration >= 0.15 && duration <= 12) || !Number.isFinite(duration))
+        ) {
           return fail('`duration` must be between 0.15 and 12 seconds.')
         }
         const velocity = normalizeVelocity(input.velocity, 0.72)
@@ -770,7 +770,9 @@ export function agentTools(port: PlayerPort): AgentTool[] {
           changed = true
         }
         if (!changed) {
-          return fail('Provide at least one setting: `camera`, `speed`, `volume`, `muted`, `hands`, or `cinema`.')
+          return fail(
+            'Provide at least one setting: `camera`, `speed`, `volume`, `muted`, `hands`, or `cinema`.',
+          )
         }
         port.configure(config)
         return { ok: true, ...report() }

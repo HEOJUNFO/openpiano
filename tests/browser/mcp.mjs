@@ -91,7 +91,16 @@ export async function checkMcp(browser) {
     await page.waitForSelector('#player.agent')
     assert.ok(await page.isVisible('#agentBar'))
     assert.equal(await page.textContent('#agentLabel'), 'Agent connected')
-    for (const id of ['#open', '#export', '#about', '#previous', '#next', '#seek', '#speed', '#play']) {
+    for (const id of [
+      '#open',
+      '#export',
+      '#about',
+      '#previous',
+      '#next',
+      '#seek',
+      '#speed',
+      '#play',
+    ]) {
       assert.ok(await page.isHidden(id), `Expected ${id} to be hidden in Agent mode`)
     }
     assert.equal(await page.isDisabled('#score'), true)

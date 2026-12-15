@@ -43,7 +43,8 @@ test('Each built-in piece records open-license attribution and matches LICENSES.
     assert.match(piece.source, /^https?:\/\//, piece.path + ' has invalid source URL')
     assert.ok(piece.license, piece.path + ' is missing license')
     assert.match(piece.licenseUrl, /^https?:\/\//, piece.path + ' has invalid license URL')
-    const [path, , composer, title, author, source, license, licenseUrl] = ledgerLines[i].split('\t')
+    const [path, , composer, title, author, source, license, licenseUrl] =
+      ledgerLines[i].split('\t')
     assert.deepEqual(
       { path, composer, title, author, source, license, licenseUrl },
       {

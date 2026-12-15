@@ -55,10 +55,7 @@ test('Sympathetic string resonance fires only on undamped pedal-up releases', ()
   // Holding the sustain pedal past key lift suppresses damper-fall string resonance.
   const pedaled = score([note(0, 60, 0.8)])
   pedaled.pedals = [{ time: 0.1, duration: 1.5, channel: 0 }]
-  assert.equal(
-    sequence(pedaled).filter((s) => s.sample.startsWith('harm')).length,
-    0,
-  )
+  assert.equal(sequence(pedaled).filter((s) => s.sample.startsWith('harm')).length, 0)
 })
 
 test('Every pitch, velocity layer, and string resonance resolves to a local lossless FLAC', () => {
@@ -71,7 +68,10 @@ test('Every pitch, velocity layer, and string resonance resolves to a local loss
   // 480 note FLACs (30 roots x 16 layers) + 69 string resonance FLACs (23 roots x 3) + 1 mechanics.flac
   assert.equal(samples.size, 550)
   for (const name of samples) {
-    assert.ok(existsSync(new URL(`../../../public/music/grand/${name}.flac`, import.meta.url)), name)
+    assert.ok(
+      existsSync(new URL(`../../../public/music/grand/${name}.flac`, import.meta.url)),
+      name,
+    )
   }
   for (const sound of sounds) {
     assert.ok(Number.isFinite(sound.level) && sound.level > 0)

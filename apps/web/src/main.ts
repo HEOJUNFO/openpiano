@@ -93,11 +93,8 @@ selectCamera = createRadioGroup<View>(
   (view) => player.setView(view),
   (view) => (view === 'auto' ? '' : imageUrl(view)),
 )
-selectSpeed = createRadioGroup<keyof typeof SPEED_PRESETS>(
-  'rates',
-  SPEED_PRESETS,
-  '1.0',
-  (rate) => player.setSpeed(Number(rate)),
+selectSpeed = createRadioGroup<keyof typeof SPEED_PRESETS>('rates', SPEED_PRESETS, '1.0', (rate) =>
+  player.setSpeed(Number(rate)),
 )
 
 // Display mode toggles

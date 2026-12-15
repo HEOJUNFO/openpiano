@@ -5,19 +5,8 @@ import { assign } from './fingers'
 import { prepareReleases } from './release'
 import { rollChords } from './roll'
 
-export {
-  createHandProfile,
-  DEFAULT_MOVE_MODEL,
-  defaultHand,
-  HAND_PRESETS,
-} from './reach'
-export type {
-  FingerPair,
-  HandProfile,
-  MoveModel,
-  PairLimits,
-  SpanTiers,
-} from './reach'
+export { createHandProfile, DEFAULT_MOVE_MODEL, defaultHand, HAND_PRESETS } from './reach'
+export type { FingerPair, HandProfile, MoveModel, PairLimits, SpanTiers } from './reach'
 
 export interface Performance {
   notes: PlayedNote[]
@@ -25,10 +14,7 @@ export interface Performance {
   unplayed: Note[]
 }
 
-export function planPerformance(
-  notes: readonly Note[],
-  pedals?: readonly Pedal[],
-): Performance {
+export function planPerformance(notes: readonly Note[], pedals?: readonly Pedal[]): Performance {
   const parts = distribute(groupAttacks(notes))
   rollChords(parts, notes)
   const { left, right } = parts
@@ -40,9 +26,6 @@ export function planPerformance(
   return { notes: played, unplayed: notes.filter((note) => !ids.has(note.id)) }
 }
 
-export function planFingering(
-  notes: readonly Note[],
-  pedals?: readonly Pedal[],
-): PlayedNote[] {
+export function planFingering(notes: readonly Note[], pedals?: readonly Pedal[]): PlayedNote[] {
   return planPerformance(notes, pedals).notes
 }

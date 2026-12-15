@@ -162,7 +162,8 @@ for (const rawLine of releaseSection.split(/\r?\n/)) {
   else res.decayV3 = decay
 }
 
-if (resonances.size !== 68) throw Error(`Expected 68 damped resonance keys, found ${resonances.size}`)
+if (resonances.size !== 68)
+  throw Error(`Expected 68 damped resonance keys, found ${resonances.size}`)
 if (harmFiles.size !== 69) throw Error(`Expected 69 harmonic FLACs, found ${harmFiles.size}`)
 
 // 3. Process all 480 note FLACs and 69 string-resonance FLACs to standard 48,000 Hz
@@ -225,7 +226,11 @@ await runPool(jobs, concurrency, async ({ src, dest, filter }) => {
 const work = mkdtempSync(join(tmpdir(), 'openpiano-mech-'))
 try {
   const slotDefs: { src: string; slotSec: number; idx: number }[] = [
-    ...Array.from({ length: 88 }, (_, i) => ({ src: `rel${i + 1}.flac`, slotSec: 0.5, idx: i + 1 })),
+    ...Array.from({ length: 88 }, (_, i) => ({
+      src: `rel${i + 1}.flac`,
+      slotSec: 0.5,
+      idx: i + 1,
+    })),
     { src: 'pedalD1.flac', slotSec: 1.5, idx: 89 },
     { src: 'pedalD2.flac', slotSec: 1.5, idx: 90 },
     { src: 'pedalU1.flac', slotSec: 1.5, idx: 91 },
@@ -285,10 +290,7 @@ const calibration = {
   resonances: orderedResonances,
 }
 
-writeFileSync(
-  'packages/audio/src/calibration.json',
-  JSON.stringify(calibration, null, 2) + '\n',
-)
+writeFileSync('packages/audio/src/calibration.json', JSON.stringify(calibration, null, 2) + '\n')
 
 console.log(
   `Installed ${noteFiles.size} note FLACs, ${harmFiles.size} string-resonance FLACs, mechanics.flac (all 48 kHz 16-bit lossless), and calibration.json.`,

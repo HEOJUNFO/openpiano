@@ -36,21 +36,23 @@ Use OpenPiano whenever a user asks you to:
 
 ## Available WebMCP / MCP Tools
 
-| Tool | Purpose |
-| --- | --- |
-| `play_notes` | Play note names (`"C4"`, `"F#3"`, `"Bb4"`) or MIDI pitches (`21–108`) as sequence, chord, or arpeggio |
-| `play_chord` | Play named chords (`"Cmaj7"`, `"F#m7b5"`, `"C/E"`) or progressions (`["Dm7", "G7", "Cmaj7"]`) |
-| `play_music` | Play full two-hand scores via ABC notation (`V:1` RH, `V:2` LH), exact timed notes, or `midi_base64` |
-| `find_pieces` | Search 332 built-in classical piano works by composer or title |
-| `play_piece` | Load and play a classical piece from the library |
-| `control_playback` | Play, pause, restart, or seek to a timestamp |
-| `configure_player` | Change camera, speed (`0.25–2`), volume, mute, hands visibility, or 21:9 cinema frame |
-| `get_player_state` | Read active piece metadata, playback time, and player settings |
+| Tool               | Purpose                                                                                               |
+| ------------------ | ----------------------------------------------------------------------------------------------------- |
+| `play_notes`       | Play note names (`"C4"`, `"F#3"`, `"Bb4"`) or MIDI pitches (`21–108`) as sequence, chord, or arpeggio |
+| `play_chord`       | Play named chords (`"Cmaj7"`, `"F#m7b5"`, `"C/E"`) or progressions (`["Dm7", "G7", "Cmaj7"]`)         |
+| `play_music`       | Play full two-hand scores via ABC notation (`V:1` RH, `V:2` LH), exact timed notes, or `midi_base64`  |
+| `find_pieces`      | Search 332 built-in classical piano works by composer or title                                        |
+| `play_piece`       | Load and play a classical piece from the library                                                      |
+| `control_playback` | Play, pause, restart, or seek to a timestamp                                                          |
+| `configure_player` | Change camera, speed (`0.25–2`), volume, mute, hands visibility, or 21:9 cinema frame                 |
+| `get_player_state` | Read active piece metadata, playback time, and player settings                                        |
 
 ## Frequently Asked Questions
 
 ### Do uploaded MIDI files leave my device?
+
 No. MIDI parsing, fingering planning, audio synthesis, and 4K video rendering all happen locally inside your browser.
 
 ### How do agents connect to OpenPiano?
+
 In-browser agents discover tools automatically through WebMCP (`document.modelContext`) or `window.openPiano`. External MCP clients (Claude Code, Claude Desktop, Cursor, Antigravity) connect through `@openpiano/mcp` over stdio or Streamable HTTP (`http://127.0.0.1:4177/mcp`).

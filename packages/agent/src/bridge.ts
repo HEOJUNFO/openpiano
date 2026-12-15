@@ -109,9 +109,10 @@ export function connectMcpBridge(tools: AgentTool[], options: BridgeOptions = {}
     url: typeof location !== 'undefined' ? location.href : '',
     title: typeof document !== 'undefined' ? document.title : 'OpenPiano',
     visibility: typeof document !== 'undefined' ? document.visibilityState : 'visible',
-    focused: typeof document !== 'undefined' && typeof document.hasFocus === 'function'
-      ? document.hasFocus()
-      : true,
+    focused:
+      typeof document !== 'undefined' && typeof document.hasFocus === 'function'
+        ? document.hasFocus()
+        : true,
   })
 
   const send = (payload: object) => {
@@ -144,9 +145,7 @@ export function connectMcpBridge(tools: AgentTool[], options: BridgeOptions = {}
       result = { ok: false, error: `No tool has the name "${msg.name}".` }
     } else {
       try {
-        result = await tool.run(
-          msg.input && typeof msg.input === 'object' ? { ...msg.input } : {},
-        )
+        result = await tool.run(msg.input && typeof msg.input === 'object' ? { ...msg.input } : {})
       } catch (error) {
         result = { ok: false, error: error instanceof Error ? error.message : 'The tool failed.' }
       }

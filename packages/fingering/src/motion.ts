@@ -50,7 +50,8 @@ function melody(a: Touch, b: Touch): number {
   if (a.finger === b.finger) {
     let hopPenalty = 0
     if (dt < DEFAULT_MOVE_MODEL.sameFingerMinSec) {
-      hopPenalty += 3.5 * ((DEFAULT_MOVE_MODEL.sameFingerMinSec - dt) / DEFAULT_MOVE_MODEL.sameFingerMinSec)
+      hopPenalty +=
+        3.5 * ((DEFAULT_MOVE_MODEL.sameFingerMinSec - dt) / DEFAULT_MOVE_MODEL.sameFingerMinSec)
     }
     if (dt < DEFAULT_MOVE_MODEL.sameFingerFloorSec) hopPenalty += 6.0
     return lift + hopPenalty

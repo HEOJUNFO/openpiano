@@ -11,7 +11,7 @@ import { line } from './fixtures'
 function fingerHand(hand: Hand, pitches: (number | number[])[], step = 0.18): number[] {
   const parts = line(pitches, step, step * 0.9).map((note) => ({ time: note.time, notes: [note] }))
   // Group simultaneous notes into one part when arrays are passed.
-  const grouped: { time: number; notes: typeof parts[number]['notes'] }[] = []
+  const grouped: { time: number; notes: (typeof parts)[number]['notes'] }[] = []
   for (const part of parts) {
     const last = grouped[grouped.length - 1]
     if (last && Math.abs(last.time - part.time) < 1e-6) last.notes.push(...part.notes)

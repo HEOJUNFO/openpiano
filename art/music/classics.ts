@@ -448,9 +448,16 @@ interface Entry {
 
 const entries: Entry[] = []
 const ledger: string[] = [
-  ['path', 'source_file', 'composer', 'title', 'author', 'source_url', 'license', 'license_url'].join(
-    '\t',
-  ),
+  [
+    'path',
+    'source_file',
+    'composer',
+    'title',
+    'author',
+    'source_url',
+    'license',
+    'license_url',
+  ].join('\t'),
 ]
 
 let composer = ''

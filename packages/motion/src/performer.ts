@@ -1,7 +1,18 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three'
 import skeleton from './data/rig.json'
 import pads from './data/pads.json'
-import { after, depression, ease, home, KEY_TRAVEL, limit, mix, Part, smoother, surface } from './action'
+import {
+  after,
+  depression,
+  ease,
+  home,
+  KEY_TRAVEL,
+  limit,
+  mix,
+  Part,
+  smoother,
+  surface,
+} from './action'
 import type { Strike } from './action'
 
 const digits = skeleton.map((points, i) => {
@@ -493,11 +504,23 @@ function avoidHands(
             if (normalOrder) {
               // Always separate outward away from the midline (left -> -X world, right -> +X world)
               // even if free thumbs slightly crossed before avoidance ran.
-              dir.set(Math.max(0.75, delta.x / Math.max(len, 1)), delta.y / Math.max(len, 1) * 0.45, delta.z / Math.max(len, 1) * 0.25).normalize()
+              dir
+                .set(
+                  Math.max(0.75, delta.x / Math.max(len, 1)),
+                  (delta.y / Math.max(len, 1)) * 0.45,
+                  (delta.z / Math.max(len, 1)) * 0.25,
+                )
+                .normalize()
             } else {
               // Crossed wrists: separate vertically with gentle lateral relief.
               const signY = leftOrigin.y >= rightOrigin.y ? -1 : 1
-              dir.set(delta.x / Math.max(len, 1) * 0.25, signY * 0.92, delta.z / Math.max(len, 1) * 0.25).normalize()
+              dir
+                .set(
+                  (delta.x / Math.max(len, 1)) * 0.25,
+                  signY * 0.92,
+                  (delta.z / Math.max(len, 1)) * 0.25,
+                )
+                .normalize()
             }
           }
         }
@@ -508,13 +531,13 @@ function avoidHands(
           const w = strength * freeL[i]
           offL[i].x += dir.x * w
           offL[i].y += Math.max(-dir.y * w, normalOrder ? 0.18 * w : -dir.y * w)
-          offL[i].z += (i === 0 ? Math.max(-dir.z * w, 0.22 * w) : -dir.z * w)
+          offL[i].z += i === 0 ? Math.max(-dir.z * w, 0.22 * w) : -dir.z * w
         }
         if (freeR[j] > 0.001) {
           const w = strength * freeR[j]
           offR[j].x += dir.x * w
           offR[j].y += Math.max(dir.y * w, normalOrder ? 0.18 * w : dir.y * w)
-          offR[j].z += (j === 0 ? Math.max(dir.z * w, 0.22 * w) : dir.z * w)
+          offR[j].z += j === 0 ? Math.max(dir.z * w, 0.22 * w) : dir.z * w
         }
         changed = true
       }
@@ -535,7 +558,13 @@ function avoidHands(
             if (dsq >= radius * radius) continue
             const len = Math.sqrt(dsq)
             const pen = Math.min(10, (radius - len) * 0.8) * freeL[i]
-            dir.set(normalOrder ? -0.75 : delta.x / Math.max(len, 1) * 0.3, Math.max(0.55, delta.y / Math.max(len, 1)), Math.max(0.15, delta.z / Math.max(len, 1))).normalize()
+            dir
+              .set(
+                normalOrder ? -0.75 : (delta.x / Math.max(len, 1)) * 0.3,
+                Math.max(0.55, delta.y / Math.max(len, 1)),
+                Math.max(0.15, delta.z / Math.max(len, 1)),
+              )
+              .normalize()
             offL[i].x += -dir.x * pen
             offL[i].y += dir.y * pen
             offL[i].z += dir.z * pen
@@ -555,7 +584,13 @@ function avoidHands(
             if (dsq >= radius * radius) continue
             const len = Math.sqrt(dsq)
             const pen = Math.min(10, (radius - len) * 0.8) * freeR[i]
-            dir.set(normalOrder ? 0.75 : delta.x / Math.max(len, 1) * 0.3, Math.max(0.55, delta.y / Math.max(len, 1)), Math.max(0.15, delta.z / Math.max(len, 1))).normalize()
+            dir
+              .set(
+                normalOrder ? 0.75 : (delta.x / Math.max(len, 1)) * 0.3,
+                Math.max(0.55, delta.y / Math.max(len, 1)),
+                Math.max(0.15, delta.z / Math.max(len, 1)),
+              )
+              .normalize()
             offR[i].x += dir.x * pen
             offR[i].y += dir.y * pen
             offR[i].z += dir.z * pen
@@ -926,8 +961,7 @@ export class Performer {
     withdraw(r, toLap[1])
 
     // Keep both hands clear whenever both are above the lap (including during approach/withdrawal).
-    const onKeys =
-      (1 - ease((toLap[0] - 0.45) / 0.35)) * (1 - ease((toLap[1] - 0.45) / 0.35))
+    const onKeys = (1 - ease((toLap[0] - 0.45) / 0.35)) * (1 - ease((toLap[1] - 0.45) / 0.35))
     const zNear = 1 - ease((Math.abs(l.position.z - r.position.z) - 85) / 95)
     const distance = l.position.x + r.position.x
     if (onKeys > 0.001 && zNear > 0.001 && distance < 138) {

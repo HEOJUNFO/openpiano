@@ -219,7 +219,11 @@ export class PlayerController {
       this.seek(0, this.isPlaying)
       return
     }
-    const index = this.currentPiece ? this.pieces.indexOf(this.currentPiece) : direction > 0 ? -1 : 0
+    const index = this.currentPiece
+      ? this.pieces.indexOf(this.currentPiece)
+      : direction > 0
+        ? -1
+        : 0
     const next = this.pieces[(index + direction + this.pieces.length) % this.pieces.length]
     void this.load(next, this.isPlaying || this.autoStarting)
   }

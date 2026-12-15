@@ -266,7 +266,9 @@ try {
   await check(page, origin)
   await checkTallShifts(browser, origin + '/?mcp=off')
   await checkFullScreen(browser, origin + '/?mcp=off')
-  console.log('An agent played the piano through ' + (await checkAgent(browser, origin + '/?mcp=off')))
+  console.log(
+    'An agent played the piano through ' + (await checkAgent(browser, origin + '/?mcp=off')),
+  )
   await checkMcp(browser)
   console.log('An external MCP client played the piano through the WebSocket bridge')
 } finally {

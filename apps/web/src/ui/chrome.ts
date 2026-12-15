@@ -142,7 +142,9 @@ export function createChrome(onResize: () => void): Chrome {
           root.dataset.focus === 'keyboard' && !!document.querySelector(':focus-visible')
         if (
           !kbFocus &&
-          !document.querySelector('.pop:not([hidden]),dialog[open],.chrome button:hover,input:hover')
+          !document.querySelector(
+            '.pop:not([hidden]),dialog[open],.chrome button:hover,input:hover',
+          )
         ) {
           player.classList.add('quiet')
         }

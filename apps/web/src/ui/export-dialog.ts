@@ -21,7 +21,11 @@ export function bindExportDialog(player: PlayerController, chrome: Chrome): HTML
     el('options').hidden = false
     el('encoding').hidden = true
     el('exportCaption').textContent =
-      labels[player.view] + ' · ' + player.piano.speed + '× · ' + (player.piano.volume ? 'Stereo' : 'Muted')
+      labels[player.view] +
+      ' · ' +
+      player.piano.speed +
+      '× · ' +
+      (player.piano.volume ? 'Stereo' : 'Muted')
     movieDialog.showModal()
   }
 

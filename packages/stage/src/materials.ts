@@ -322,7 +322,9 @@ vec4 deform(out vec3 pos,out vec3 direction){
   return q;
 }
 `
-export const skinVertex = skinning + /* glsl */ `
+export const skinVertex =
+  skinning +
+  /* glsl */ `
 attribute vec4 aSkin;
 varying vec3 P,N,S;
 varying vec4 bio;
@@ -335,7 +337,9 @@ void main(){
 `
 // Fine hairs follow the same bones as their roots. Keep a pixel-wide ribbon
 // and vary its coverage so a backlit hair survives at video resolution.
-export const hairVertex = skinning + /* glsl */ `
+export const hairVertex =
+  skinning +
+  /* glsl */ `
 attribute vec4 aStrand;
 uniform float uFrameHeight;
 uniform bool uShadowPass,uReflection;

@@ -79,9 +79,7 @@ function lead(a: PlayedNote, b: PlayedNote): number {
  *  When sustain pedal is down, allow fingers to lift slightly earlier for position changes
  *  and wide hand shifts because the damper pedal sustains the tone (Parncutt et al. 1997). */
 export function prepareReleases(notes: PlayedNote[], pedals?: readonly Pedal[]): void {
-  const sortedPedals = pedals?.length
-    ? [...pedals].sort((a, b) => a.time - b.time)
-    : undefined
+  const sortedPedals = pedals?.length ? [...pedals].sort((a, b) => a.time - b.time) : undefined
   const recent: PlayedNote[] = []
   for (const note of notes) {
     for (let i = recent.length - 1; i >= 0; i--) {

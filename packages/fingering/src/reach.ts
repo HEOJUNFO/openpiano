@@ -12,16 +12,7 @@ export const side = (hand: Hand) => (hand === 'right' ? 1 : -1)
 export const square = (n: number) => n * n
 
 export type FingerPair =
-  | '1-2'
-  | '1-3'
-  | '1-4'
-  | '1-5'
-  | '2-3'
-  | '2-4'
-  | '2-5'
-  | '3-4'
-  | '3-5'
-  | '4-5'
+  '1-2' | '1-3' | '1-4' | '1-5' | '2-3' | '2-4' | '2-5' | '3-4' | '3-5' | '4-5'
 
 /** Span limits for one ordered finger pair (f < g) in white-key widths.
  *  Positive = higher finger plays further toward the little-finger side.
@@ -135,7 +126,8 @@ export function createHandProfile(
       const key = `${f}-${g}` as FingerPair
       const maxPrac = maxByPair[key]
       const maxComf = Math.max(rest[f][g], maxPrac - 1.17)
-      const maxRel = f === 1 ? Math.max(rest[f][g], maxPrac - 2.0) : Math.min(maxComf, 1.17 * (g - f))
+      const maxRel =
+        f === 1 ? Math.max(rest[f][g], maxPrac - 2.0) : Math.min(maxComf, 1.17 * (g - f))
       const minRel = f === 1 ? Math.max(0.58, rest[f][g] - 1.17) : 0.58 * (g - f)
       const seqMinPrac = sequentialMin[f][g]
       const seqMinComf = f === 1 ? seqMinPrac + 1.17 : simultaneousMin[f][g]
@@ -168,11 +160,7 @@ function pairKey(f: Finger, g: Finger): FingerPair {
   return (f < g ? `${f}-${g}` : `${g}-${f}`) as FingerPair
 }
 
-export function pairLimits(
-  f: Finger,
-  g: Finger,
-  profile: HandProfile = defaultHand,
-): PairLimits {
+export function pairLimits(f: Finger, g: Finger, profile: HandProfile = defaultHand): PairLimits {
   return profile.pairs[pairKey(f, g)]
 }
 
@@ -183,7 +171,11 @@ export const handSpan = defaultHand.maxSpanWk
 export const settled = 0.25
 
 /** True if one hand can physically cover two keys `distance` WK apart in `dt` seconds. */
-export function inTime(distance: number, dt: number, model: MoveModel = DEFAULT_MOVE_MODEL): boolean {
+export function inTime(
+  distance: number,
+  dt: number,
+  model: MoveModel = DEFAULT_MOVE_MODEL,
+): boolean {
   return distance - handSpan <= model.hardK * dt * dt
 }
 
@@ -300,7 +292,8 @@ export function softStretchPenalty(
       const d = step * (high - x[notes[start + i * step].pitch])
       if (d <= 0) return Infinity // Never cross fingers inside a simultaneous chord.
       const lim = profile.pairs[`${grip[i]}-${grip[j]}` as FingerPair].simultaneous
-      if (d > lim.maxPrac) penalty += 20 * (d - lim.maxPrac) // +10 per 0.5 WK
+      if (d > lim.maxPrac)
+        penalty += 20 * (d - lim.maxPrac) // +10 per 0.5 WK
       else if (d < lim.minPrac) penalty += 20 * (lim.minPrac - d)
     }
   }
