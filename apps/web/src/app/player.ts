@@ -19,6 +19,9 @@ export interface PlayerDeps {
   onSpeedChange?: (speed: number) => void
 }
 
+/** The time that the hands take to move from the old score to the new score, in milliseconds. */
+const SCORE_TRANSITION = 850
+
 /** Coordinates audio playback, 3D stage rendering, worker score loading, and agent control. */
 export class PlayerController {
   readonly piano = new Piano()
@@ -289,7 +292,7 @@ export class PlayerController {
       if (piece) this.scoreData.title = piece.title
       this.currentPiece = piece
       this.onPieceChange(piece)
-      stage.setNotes(result.notes, smooth ? 850 : 0)
+      stage.setNotes(result.notes, smooth ? SCORE_TRANSITION : 0)
       this.piano.load(this.scoreData, start)
       this.timeline.load(this.scoreData)
 
@@ -347,7 +350,12 @@ export class PlayerController {
   /** Start playback for an AI agent. Returns false when the browser holds audio until user gesture. */
   async beginForAgent(): Promise<boolean> {
     if (!this.scoreData || this.isRendering || this.isLoading) return false
-    if (!this.isPlaying) void this.toggle()
+    if (!this.isPlaying) {
+      const token = this.loadToken
+      await this.handsArrive()
+      if (token !== this.loadToken || this.isRendering) return false
+      if (!this.isPlaying) void this.toggle()
+    }
     const start = performance.now()
     // The first play also loads the piano sounds. Give that load more time than the audio clock.
     while (this.isPlaying && !this.piano.playing && performance.now() - start < 30000) {
@@ -362,6 +370,24 @@ export class PlayerController {
       this.chrome.notify('An agent sent this music. Select Play to hear it.', 12000)
     }
     return false
+  }
+
+  /**
+   * Wait until the hands can be at the next note in time.
+   *
+   * The hands move to a new score in a short transition. Without this wait, a score that starts
+   * with a note at 0 s plays that note before the hand is at the key.
+   */
+  private async handsArrive() {
+    if (!this.scoreData || !this.handsVisible) return
+    const from = this.piano.time
+    const next = this.scoreData.notes.find((note) => note.time >= from)
+    if (!next) return
+    const lead = ((next.time - from) * 1000) / this.piano.speed
+    const end = performance.now() + SCORE_TRANSITION - lead
+    while (!this.isPlaying && this.stageInstance?.transitioning && performance.now() < end) {
+      await new Promise((resolve) => setTimeout(resolve, 16))
+    }
   }
 
   /** Expose the Clean Architecture port consumed by `@openpiano/agent`. */
