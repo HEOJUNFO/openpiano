@@ -207,7 +207,9 @@ different case, or cannot reach it in time, no hand plays that note. The
 player reports these notes and keeps them in the audio. It skips percussion
 and pitches outside A0 through C8.
 
-The sound uses acoustic grand piano samples. The visible instrument is an
+The sound uses lossless 48 kHz 16-bit stereo FLAC samples from Accurate-Salamander
+Grand Piano V6.3 (all 16 velocity layers, 88-key tuning, 3-layer sympathetic
+string-resonance releases, and chromatic key/pedal mechanics). The visible instrument is an
 open-front upright piano, framed on the keyboard, action and hands. The
 camera views use Cycles lighting from six fixed positions. One warm lamp on
 the far side of each camera lights the action and the keys. WebGL draws the
@@ -254,6 +256,18 @@ python3 art/performer/rig.py
 
 ## Rebuild the library
 
+The piano soundbank comes from Accurate-Salamander Grand Piano V6.3
+([zynthian-salamander-grand](https://github.com/jlearman/zynthian-salamander-grand),
+remastered by Chisato Yamauchi and tuned by Hiroharu Narikawa from Alexander Holm's
+Salamander Grand Piano V3, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)).
+The soundfont importer standardizes all 550 lossless 48 kHz 16-bit FLAC samples into
+`public/music/grand/` and extracts per-key tuning, layer gains, release decay, and
+sympathetic resonance calibration into `packages/audio/src/calibration.json` (requires `ffmpeg`):
+
+```sh
+node --import tsx art/music/soundfont.ts /path/to/zynthian-salamander-grand
+```
+
 The 332 classical piano pieces come from Bernd Krueger's Classical Piano MIDI
 Page ([piano-midi.de](http://www.piano-midi.de)), licensed under
 [CC BY-SA 3.0 Germany](https://creativecommons.org/licenses/by-sa/3.0/de/deed.en).
@@ -267,7 +281,8 @@ per-file license ledger to `public/music/classics/LICENSES.tsv`.
 node --import tsx art/music/classics.ts /path/to/ClassicalPianoMIDI-dataset
 ```
 
-See [music credits](public/music/credits.txt) and
+See [music credits](public/music/credits.txt),
+[Salamander Grand license notice](public/licenses/salamander-grand.txt), and
 [piano-midi.de license notice](public/licenses/piano-midi.txt) for full
 attribution and suggested export credits. Font licences are in
 `public/licenses/`. The build writes library licences to `dist/third-party.md`.

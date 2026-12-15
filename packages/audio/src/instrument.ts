@@ -54,18 +54,18 @@ export class Instrument {
     this.input = context.createGain()
     const bass = context.createBiquadFilter()
     bass.type = 'highpass'
-    bass.frequency.value = 24
+    bass.frequency.value = 22
     bass.Q.value = 0.3
     const treble = context.createBiquadFilter()
     treble.type = 'highshelf'
-    treble.frequency.value = 4300
-    treble.gain.value = -1.4
+    treble.frequency.value = 6000
+    treble.gain.value = -0.4
     this.input.connect(bass).connect(treble)
     const reverb = context.createConvolver()
     reverb.normalize = false
     reverb.buffer = roomImpulse(context)
     const wet = context.createGain()
-    wet.gain.value = 0.2
+    wet.gain.value = 0.22
     const mix = context.createGain()
     mix.gain.value = 1.5 / 4
     treble.connect(mix)

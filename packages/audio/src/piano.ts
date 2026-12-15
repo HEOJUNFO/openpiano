@@ -31,9 +31,9 @@ function clamp(n: number, min: number, max: number) {
   return Math.min(max, Math.max(min, n))
 }
 
-// The longest pitched source is 11 seconds. Allow for tuning and transposition.
+// The longest lossless bass sample rings ~25 seconds. Allow for tuning and transposition.
 function firstEvent(events: Sound[], from: number, speed: number) {
-  const oldest = from - 12 * speed
+  const oldest = from - 28 * speed
   let low = 0
   let high = events.length
   while (low < high) {

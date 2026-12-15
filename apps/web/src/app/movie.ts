@@ -29,7 +29,8 @@ export interface RenderJob {
 }
 
 const SAMPLE_CREDIT =
-  'Piano samples adapted from Salamander Grand Piano V3 by Alexander Holm. CC BY 3.0. ' +
+  'Piano samples from Accurate-Salamander Grand Piano V6.3 (Chisato Yamauchi, Hiroharu Narikawa, Jeff Learman), ' +
+  'adapted from Salamander Grand Piano V3 by Alexander Holm. CC BY 3.0. ' +
   'https://archive.org/details/SalamanderGrandPianoV3 https://creativecommons.org/licenses/by/3.0/'
 
 export async function makeMovie(job: RenderJob) {

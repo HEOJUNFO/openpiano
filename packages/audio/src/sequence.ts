@@ -1,4 +1,5 @@
 import type { Note, Pedal, Score } from '@openpiano/score'
+import calibration from './calibration.json'
 
 /** Event positions use the score clock. Sound lengths use the audio clock. */
 export interface Sound {
@@ -15,37 +16,59 @@ export interface Sound {
   decay: number
 }
 
-// Center pitches run from A0 through C8 in minor thirds. This correction
-// uses the retuned sample map and retains a small amount of octave stretch.
-const tuning = [
-  10, 13, 11, -3, -9, -9, -11, -7, -4, 0, -6, -3, -3, -6, -3, 0, -4, -8, -8, -5, -7, -8, -12, -13,
-  -12, -17, -17, -27, -38, -38,
-]
+const { layers, keys, resonances } = calibration
 
-function layer(v: number) {
-  if (v < 37) return 2
-  if (v < 53) return 5
-  if (v < 72) return 8
-  if (v < 96) return 11
-  if (v < 116) return 14
-  return 16
+function velocityLayer(v: number): number {
+  for (let i = 0; i < layers.length; i++) {
+    if (v <= layers[i]) return i + 1
+  }
+  return layers.length
+}
+
+function dbToLinear(db: number): number {
+  return 10 ** (db / 20)
 }
 
 function noteSound(note: Note, release: number, repeated: boolean): Sound {
   const { pitch, time, velocity } = note
-  const root = Math.round(pitch / 3) * 3
-  const cents = tuning[(root - 21) / 3] * 0.87
-  // There are no dampers in the highest register.
-  const decay = repeated ? 0.13 : pitch >= 89 ? 3.6 : 0.16 + 0.43 * ((89 - pitch) / 68) ** 1.6
+  const cal = keys[pitch - 21]
+  const midiVel = Math.max(1, Math.min(127, Math.round(velocity * 127)))
+  const layer = velocityLayer(midiVel)
+  const trim = dbToLinear(cal.gains[layer - 1])
+  const decay = repeated ? 0.13 : cal.release
   return {
     time,
-    sample: `${root}-${layer(Math.round(velocity * 127))}`,
-    speed: 2 ** ((pitch - root + cents / 100) / 12),
-    level: 0.012 + 0.78 * velocity ** 1.45,
+    sample: `${cal.root}-${layer}`,
+    speed: 2 ** ((pitch - cal.root + cal.tune / 100) / 12),
+    level: (0.012 + 0.72 * velocity ** 1.48) * trim,
     offset: 0,
     length: Infinity,
     release,
     decay,
+  }
+}
+
+function resonanceSound(note: Note, releaseTime: number): Sound | undefined {
+  const index = note.pitch - 21
+  if (index < 0 || index >= resonances.length) return undefined
+  const res = resonances[index]
+  const held = Math.max(0, releaseTime - note.time)
+  const midiVel = Math.max(1, Math.min(127, Math.round(note.velocity * 127)))
+  const kind = midiVel >= 45 ? 'L' : midiVel >= 31 ? 'S' : 'V3'
+  const rtDecay = kind === 'L' ? res.decayL : kind === 'S' ? res.decayS : res.decayV3
+  const attenuation = dbToLinear(-rtDecay * held)
+  // Skip inaudible resonance tails on very long held notes.
+  if (attenuation < 0.015) return undefined
+  const cal = keys[index]
+  return {
+    time: releaseTime,
+    sample: `harm${kind}-${res.root}`,
+    speed: 2 ** ((note.pitch - res.root + cal.tune / 100) / 12),
+    level: 0.065 * (0.12 + 0.88 * note.velocity) * attenuation,
+    offset: 0,
+    length: Infinity,
+    release: Infinity,
+    decay: 0,
   }
 }
 
@@ -75,13 +98,13 @@ export function sequence(score: Score): Sound[] {
   for (const pedal of score.pedals) {
     pedals[pedal.channel].push(pedal)
     if (pedal.time > down + 0.003) {
-      if (down >= 0) timeline.push(mechanical(down, 47 + 1.5 * (change % 2), 1.49, 0.033))
-      timeline.push(mechanical(pedal.time, 44 + 1.5 * (change % 2), 1.49, 0.018))
+      if (down >= 0) timeline.push(mechanical(down, 47 + 1.5 * (change % 2), 1.49, 0.022))
+      timeline.push(mechanical(pedal.time, 44 + 1.5 * (change % 2), 1.49, 0.015))
       change++
     }
     down = Math.max(down, pedal.time + pedal.duration)
   }
-  if (down >= 0) timeline.push(mechanical(down, 47 + 1.5 * (change % 2), 1.49, 0.033))
+  if (down >= 0) timeline.push(mechanical(down, 47 + 1.5 * (change % 2), 1.49, 0.022))
 
   const next = new Float64Array(128).fill(Infinity)
   for (let i = score.notes.length - 1; i >= 0; i--) {
@@ -90,8 +113,14 @@ export function sequence(score: Score): Sound[] {
     const again = next[pitch]
     const lift = Math.min(time + duration, again)
     const damp = dampAt(pedals[note.channel], lift)
-    timeline.push(noteSound(note, Math.min(damp, again), again <= damp))
-    timeline.push(mechanical(lift, (pitch - 21) * 0.5, 0.49, 0.018 * Math.sqrt(velocity)))
+    const repeated = again <= damp
+    timeline.push(noteSound(note, Math.min(damp, again), repeated))
+    // When dampers fall back onto vibrating strings with the pedal up, trigger sympathetic release resonance.
+    if (!repeated && damp <= lift + 0.002) {
+      const resonance = resonanceSound(note, lift)
+      if (resonance) timeline.push(resonance)
+    }
+    timeline.push(mechanical(lift, (pitch - 21) * 0.5, 0.49, 0.014 * Math.sqrt(velocity)))
     next[pitch] = time
   }
   return timeline.sort((a, b) => a.time - b.time)

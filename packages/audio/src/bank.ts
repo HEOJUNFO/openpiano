@@ -55,7 +55,7 @@ export class Bank {
 
   private async fetchSamples() {
     // Decoding needs no playback permission. Only play() opens the audio device.
-    const decoder = new OfflineAudioContext(2, 1, 44100)
+    const decoder = new OfflineAudioContext(2, 1, 48000)
     const files = [...this.names].filter((name) => !this.samples.has(name))
     const signal = this.requests.signal
     let next = 0
@@ -63,7 +63,7 @@ export class Bank {
       while (next < files.length && !signal.aborted) {
         const key = files[next++]
         try {
-          const response = await fetch(music + 'grand/' + key + '.mp3', { signal })
+          const response = await fetch(music + 'grand/' + key + '.flac', { signal })
           if (!response.ok) throw new Error(response.statusText)
           const sample = await decoder.decodeAudioData(await response.arrayBuffer())
           if (signal.aborted) return
@@ -78,6 +78,6 @@ export class Bank {
         }
       }
     }
-    await Promise.all(Array.from({ length: 5 }, worker))
+    await Promise.all(Array.from({ length: 8 }, worker))
   }
 }

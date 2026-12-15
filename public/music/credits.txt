@@ -1,17 +1,26 @@
 Piano recordings
 
-Salamander Grand Piano V3 by Alexander Holm.
+Accurate-Salamander Grand Piano V6.3, adapted from Salamander Grand Piano V3
+by Alexander Holm (Yamaha C5 concert grand, recorded with two AKG C414 mics).
 Creative Commons Attribution 3.0 Unported (CC BY 3.0).
 https://creativecommons.org/licenses/by/3.0/
 Original recordings
 https://archive.org/details/SalamanderGrandPianoV3
-FLAC edition and sample map by kinwie, with tuning by Markus Fiedler
-https://github.com/sfzinstruments/SalamanderGrandPiano/tree/3382bf9496bba2486f5ab0de55a264d1dfc38404
+Physics remaster by Chisato Yamauchi, with 88-key tuning by Hiroharu Narikawa
+https://www.ir.isas.jaxa.jp/~cyamauch/AccurateSalamander/
+48 kHz / 16-bit lossless FLAC edition and CC0 SFZ calibration by Jeff Learman
+https://github.com/jlearman/zynthian-salamander-grand
 
-This app uses six velocity layers. We trimmed and faded the recordings,
-adjusted their levels, and encoded them as stereo MP3 files at 44.1 kHz.
-We combined the key release and pedal sounds in one file. The player
-adjusts the pitch, shapes the release and adds room reflections.
+This app uses all 16 velocity layers (480 note recordings), 3-layer sympathetic
+string-resonance releases (69 recordings), and all 88 chromatic key-release
+noises plus 4 pedal action recordings packed into mechanics.flac — all stored
+as lossless 48 kHz 16-bit stereo FLAC. Note onsets are trimmed by their
+calibrated 16 ms lead-in with a 1 ms onset ramp, and per-key tuning, layer gain
+trim, damper decay, and resonance attenuation are applied in real time alongside
+room reflections.
+
+License notice:
+/licenses/salamander-grand.txt
 
 Classical pieces
 
@@ -33,8 +42,9 @@ License notice:
 
 Suggested credit for audio and video exports
 
-Piano samples from Salamander Grand Piano V3 by Alexander Holm.
-Edited for playback. CC BY 3.0, https://creativecommons.org/licenses/by/3.0/
+Piano samples from Accurate-Salamander Grand Piano V6.3 (Chisato Yamauchi,
+Hiroharu Narikawa, Jeff Learman), adapted from Salamander Grand Piano V3 by
+Alexander Holm. CC BY 3.0, https://creativecommons.org/licenses/by/3.0/
 https://archive.org/details/SalamanderGrandPianoV3
 
 If exporting a built-in classical piece, also include:
