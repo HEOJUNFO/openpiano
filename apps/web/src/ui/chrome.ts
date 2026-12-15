@@ -112,16 +112,37 @@ export function createChrome(onResize: () => void): Chrome {
     if (held) show()
   }
 
+  const root = document.documentElement
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      const inOverlay = !!document.querySelector('.pop:not([hidden]),dialog[open]')
+      if (e.key === 'Tab' || (inOverlay && (e.key === 'ArrowUp' || e.key === 'ArrowDown'))) {
+        root.dataset.focus = 'keyboard'
+      }
+    },
+    true,
+  )
+  document.addEventListener(
+    'pointerdown',
+    () => {
+      root.dataset.focus = 'pointer'
+    },
+    true,
+  )
+
   function show() {
     player.classList.remove('quiet')
     clearTimeout(idleTimer)
     if (playing && !motionReduced) {
       idleTimer = window.setTimeout(() => {
         if (portrait.matches && !player.classList.contains('wide')) return
+        const kbFocus =
+          root.dataset.focus === 'keyboard' && !!document.querySelector(':focus-visible')
         if (
-          !document.querySelector(
-            '.pop:not([hidden]),dialog[open],:focus-visible,.chrome button:hover,input:hover',
-          )
+          !kbFocus &&
+          !document.querySelector('.pop:not([hidden]),dialog[open],.chrome button:hover,input:hover')
         ) {
           player.classList.add('quiet')
         }

@@ -20,6 +20,7 @@ export function bindShortcuts({ player, chrome, library, selectCamera }: Shortcu
     if (e.target instanceof HTMLInputElement && e.key !== ' ') return
     if (
       e.target instanceof HTMLButtonElement &&
+      document.documentElement.dataset.focus === 'keyboard' &&
       e.target.matches(':focus-visible') &&
       (e.key === ' ' || e.key === 'Enter')
     ) {
