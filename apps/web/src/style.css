@@ -333,7 +333,7 @@ header > * {
 /* The mark is the OpenPiano monogram. */
 .mark {
   flex: none;
-  width: 28px;
+  width: 33px;
   height: 24px;
   fill: none;
   color: var(--amber);
@@ -1205,7 +1205,7 @@ dialog {
   padding-right: 34px;
 }
 .about-brand .mark {
-  width: 28px;
+  width: 33px;
   height: 24px;
 }
 .about-brand h2 {
@@ -1594,7 +1594,7 @@ progress::-moz-progress-bar {
     gap: 8px;
   }
   .mark {
-    width: 24px;
+    width: 28px;
     height: 20px;
   }
   /* A narrow window shows only the icons of the header buttons. A finger needs a larger target. */
@@ -1846,7 +1846,7 @@ progress::-moz-progress-bar {
     gap: 6px;
   }
   .mark {
-    width: 21px;
+    width: 25px;
     height: 18px;
   }
   .files {
@@ -1943,7 +1943,7 @@ progress::-moz-progress-bar {
     font-size: 20px;
   }
   .mark {
-    width: 24px;
+    width: 28px;
     height: 20px;
   }
   .pill {
