@@ -1,0 +1,29 @@
+{
+  "name": "OpenPiano — 3D Concert Piano MIDI Player",
+  "short_name": "OpenPiano",
+  "description": "Play any MIDI file on a photorealistic 3D open-front upright piano in your browser with 48 kHz lossless audio, realistic hands, 4K export, and WebMCP/MCP control.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#050403",
+  "theme_color": "#080909",
+  "icons": [
+    {
+      "src": "/mark.svg?v=3",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
