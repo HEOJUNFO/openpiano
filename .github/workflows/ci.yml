@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Typecheck, test, and build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check code formatting
+        run: pnpm format:check
+
+      - name: Typecheck workspace
+        run: pnpm check
+
+      - name: Run unit tests
+        run: pnpm test
+
+      - name: Smoke-test serverless API and MCP handlers
+        run: |
+          node -e '
+          import("./api/v1.js").then(async ({ default: v1 }) => {
+            const { default: mcp } = await import("./api/mcp.js");
+            const assert = (await import("node:assert/strict")).default;
+            const call = (fn, method, url, body) => new Promise((resolve) => {
+              let data = "";
+              const res = { statusCode: 200, setHeader() {}, end(c) { if (c) data += c; resolve({ status: res.statusCode, body: JSON.parse(data) }); } };
+              fn({ method, url, body, on() {} }, res);
+            });
+            const h = await call(v1, "GET", "/api/v1/health");
+            assert.equal(h.status, 200);
+            assert.equal(h.body.pieces, 332);
+            const nf = await call(v1, "GET", "/api/v1/pieces/999");
+            assert.equal(nf.status, 404);
+            assert.equal(nf.body.error.code, "PIECE_NOT_FOUND");
+            const init = await call(mcp, "POST", "/mcp", { jsonrpc: "2.0", id: 1, method: "initialize", params: {} });
+            assert.equal(init.status, 200);
+            assert.equal(init.body.result.serverInfo.name, "openpiano");
+          });
+          '
+
+      - name: Build production bundle
+        run: pnpm build

@@ -1,0 +1,39 @@
+name: Bug report
+description: Report a rendering, audio, fingering, video export, or WebMCP/MCP bug
+title: '[Bug]: '
+labels: ['bug']
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the issue clearly, including the piece name and timestamp if relevant.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: How can we reproduce this? For WebMCP/MCP bugs, include the tool call or ABC snippet.
+      placeholder: |
+        1. Open OpenPiano
+        2. Load piece or drop MIDI file
+        3. Seek to 0:14 and observe...
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Browser, OS, and GPU
+      description: Example - Chrome 134, macOS 15.3, Apple M3
+      placeholder: Chrome 134, macOS 15, Apple Silicon
+    validations:
+      required: true
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or console output
+      description: Optional screenshots, frame captures, or browser console errors.

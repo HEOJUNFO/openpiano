@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation, Shortcuts & WebMCP / MCP Reference
+    url: https://openpiano.net/docs
+    about: Read the full OpenPiano user guide, API reference, and MCP setup instructions.
+  - name: Security Vulnerability Reporting
+    url: https://github.com/qiao/openpiano/blob/main/SECURITY.md
+    about: Report security issues privately via hello@openpiano.net.
