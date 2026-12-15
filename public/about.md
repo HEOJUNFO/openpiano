@@ -1,5 +1,5 @@
 ---
-title: About OpenPiano — 3D Concert Piano MIDI Player
+title: About OpenPiano | 3D Concert Piano MIDI Player
 description: Architecture, biomechanical fingering, 48 kHz lossless Salamander Grand audio, and 332-piece classical library powering OpenPiano.
 canonical: https://openpiano.net/about
 site_type: app
@@ -23,7 +23,7 @@ OpenPiano is organized as a modular TypeScript pnpm workspace running locally in
 
 ## Built-In Classical Repertoire
 
-OpenPiano includes 332 verified classical piano works across 25 composers — including Bach, Beethoven, Brahms, Chopin, Debussy, Haydn, Liszt, Mendelssohn, Mozart, Rachmaninoff, Schubert, Schumann, and Tchaikovsky. Sequences are sourced from Bernd Krueger's Classical Piano MIDI Page (`http://www.piano-midi.de`) under CC BY-SA 3.0 Germany, with all underlying compositions in the public domain worldwide.
+OpenPiano includes 332 verified classical piano works across 25 composers, including Bach, Beethoven, Brahms, Chopin, Debussy, Haydn, Liszt, Mendelssohn, Mozart, Rachmaninoff, Schubert, Schumann, and Tchaikovsky. Sequences are sourced from Bernd Krueger's Classical Piano MIDI Page (`http://www.piano-midi.de`) under CC BY-SA 3.0 Germany, with all underlying compositions in the public domain worldwide.
 
 ## Related Pages
 
