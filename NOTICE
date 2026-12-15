@@ -1,0 +1,37 @@
+OpenPiano Third-Party Assets and Licenses
+
+OpenPiano source code is licensed under the MIT License (see LICENSE).
+Bundled media, audio recordings, classical MIDI files, 3D base meshes, and
+web fonts remain subject to their respective open licenses listed below.
+
+1. Piano Soundbank (public/music/grand/)
+   Accurate-Salamander Grand Piano V6.3, remastered by Chisato Yamauchi and
+   tuned by Hiroharu Narikawa, 48 kHz / 16-bit lossless FLAC edition and SFZ
+   calibration by Jeff Learman (zynthian-salamander-grand), adapted from
+   Salamander Grand Piano V3 by Alexander Holm.
+   License: Creative Commons Attribution 3.0 Unported (CC BY 3.0)
+   Full notice: public/licenses/salamander-grand.txt
+   Credits: public/music/credits.txt
+
+2. Built-in Classical MIDI Repertoire (public/music/classics/)
+   332 unmodified classical piano MIDI files from the Classical Piano MIDI Page
+   by Bernd Krueger (http://www.piano-midi.de). All 25 composers died in or
+   before 1943, so the underlying musical compositions are in the public domain
+   worldwide.
+   License: Creative Commons Attribution-ShareAlike 3.0 Germany (CC BY-SA 3.0 DE)
+   Full notice: public/licenses/piano-midi.txt
+   Per-file ledger: public/music/classics/LICENSES.tsv
+
+3. 3D Hand Base Mesh (public/stage/hand.dat)
+   Derived from "Hand - Realistic" by Dan Ulrich, Blender Studio Human Base
+   Meshes bundle v1.4.1.
+   License: Creative Commons Zero v1.0 Universal (CC0 1.0)
+   Credits: public/stage/credits.txt
+
+4. Fonts (DM Sans and Newsreader)
+   License: SIL Open Font License 1.1 (OFL-1.1)
+   Notices: public/licenses/dm-sans.txt and public/licenses/newsreader.txt
+
+5. Open-Source JavaScript Dependencies
+   Production builds generate a complete third-party dependency license report
+   at dist/third-party.md.
