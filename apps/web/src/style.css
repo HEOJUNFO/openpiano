@@ -75,6 +75,7 @@ a {
   text-underline-offset: 4px;
 }
 button,
+a.pill,
 a.primary {
   font-size: 14px;
   font-weight: 450;
@@ -104,7 +105,8 @@ button[aria-expanded='true'],
 a:hover {
   color: var(--amber);
 }
-button:not(:disabled):active {
+button:not(:disabled):active,
+a.pill:active {
   transform: scale(0.96);
 }
 button:disabled {
@@ -175,7 +177,7 @@ a:focus-visible {
     inset 0 0 0 1px #e5c3934d,
     0 0 12px #e5c39322;
 }
-:root[data-focus='keyboard'] a:not(.primary):focus-visible {
+:root[data-focus='keyboard'] a:not(.primary):not(.pill):focus-visible {
   color: var(--amber);
   text-decoration: underline;
   text-decoration-color: var(--amber);
@@ -314,7 +316,8 @@ header > * {
  * The header buttons: open a file, export a video, show the score details. Each button of the
  * controls is a ghost button: a thin outline and no fill.
  */
-.pill {
+.pill,
+a.pill {
   border: 1px solid var(--rim);
   min-width: 32px;
   min-height: 32px;
@@ -323,13 +326,26 @@ header > * {
   border-radius: 999px;
   font-size: 13px;
 }
+.pill.icon-pill {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+}
 .pill svg {
   width: 15px;
   height: 15px;
 }
-.pill:not(:disabled):hover {
+.pill.icon-pill svg {
+  width: 16px;
+  height: 16px;
+}
+.pill:not(:disabled):hover,
+a.pill:hover {
   border-color: var(--amber);
   background: #fff0d614;
+  color: var(--amber);
 }
 /* The player bar is one row: playback, title, timeline, then the tools. */
 .transport {
@@ -1412,12 +1428,18 @@ progress::-moz-progress-bar {
     height: 20px;
   }
   /* A narrow window shows only the icons of the header buttons. A finger needs a larger target. */
+  .files {
+    gap: 6px;
+  }
   .pill span {
     display: none;
   }
-  .pill {
-    width: 40px;
-    min-height: 40px;
+  .pill,
+  .pill.icon-pill {
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    min-height: 38px;
     padding: 0;
   }
   .pop {
@@ -1610,6 +1632,29 @@ progress::-moz-progress-bar {
     top: max(64px, calc(env(safe-area-inset-top) + 54px));
     width: max-content;
     max-width: calc(100vw - 32px);
+  }
+}
+@media (max-width: 360px) {
+  :root {
+    --edge: 14px;
+  }
+  .identity {
+    font-size: 18px;
+    gap: 6px;
+  }
+  .mark {
+    width: 18px;
+    height: 18px;
+  }
+  .files {
+    gap: 5px;
+  }
+  .pill,
+  .pill.icon-pill {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    min-height: 34px;
   }
 }
 /* Comfortable 2-column camera grid and 3x2 speed pills on narrow phones. */

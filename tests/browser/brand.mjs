@@ -18,7 +18,7 @@ async function brandStays(page, state) {
     () => getComputedStyle(document.querySelector('.transport')).opacity === '0',
   )
   await page.waitForTimeout(600)
-  for (const selector of ['#open', '#export', '#about', '#play', '#score'])
+  for (const selector of ['#open', '#export', '#about', '#github', '#play', '#score'])
     assert.equal(await level(page, selector), 0, state + ': ' + selector + ' is in view.')
   assert.equal((await page.textContent('.identity')).trim(), 'OpenPiano')
   for (const selector of ['.identity', '.mark']) {

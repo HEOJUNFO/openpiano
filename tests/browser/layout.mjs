@@ -26,6 +26,7 @@ export async function layouts(page) {
         '#open',
         '#export',
         '#about',
+        '#github',
         '#previous',
         '#play',
         '#next',
